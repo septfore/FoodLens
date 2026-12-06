@@ -1,0 +1,1 @@
+"""FoodWise FastAPI backend paketi."""

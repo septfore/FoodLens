@@ -1,17 +1,96 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:foodwise/app.dart';
+import 'package:foodwise/core/api_client.dart';
 import 'package:foodwise/core/widgets/empty_view.dart';
 import 'package:foodwise/core/widgets/error_view.dart';
 import 'package:foodwise/core/widgets/loading_view.dart';
 import 'package:foodwise/features/profile/profile_view_model.dart';
 import 'package:foodwise/models/enums.dart';
+import 'package:foodwise/repositories/health_repository.dart';
+
+/// Testlerde gerçek ağ çağrısı yapmadan başarılı `/v1/health` yanıtı döner.
+HealthRepository _okHealthRepository() {
+  final mockClient = MockClient((_) async {
+    return http.Response(
+      jsonEncode({
+        'status': 'ok',
+        'service': 'foodwise-api',
+        'version': '0.1.0',
+        'environment': 'development',
+        'timestamp_utc': '2026-12-06T12:00:00Z',
+      }),
+      200,
+    );
+  });
+  return HealthRepository(
+    ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+  );
+}
 
 void main() {
-  group('FoodWise Aşama 1 arayüz ve navigasyon testleri', () {
+  group('FoodWise Aşama 1-2 arayüz, bağlantı ve navigasyon testleri', () {
+    testWidgets('Backend bağlıyken Ana Sayfa yeşil bağlantı durumunu gösterir', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        FoodWiseApp(healthRepository: _okHealthRepository()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Backend bağlı'), findsOneWidget);
+      expect(find.text('foodwise-api · v0.1.0'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Backend kapalıyken anlamlı hata gösterir ve Tekrar Dene ile bağlanır',
+      (tester) async {
+        var failFirst = true;
+        final mockClient = MockClient((_) async {
+          if (failFirst) {
+            failFirst = false;
+            throw const SocketException('Connection refused');
+          }
+          return http.Response(
+            jsonEncode({
+              'status': 'ok',
+              'service': 'foodwise-api',
+              'version': '0.1.0',
+              'environment': 'development',
+              'timestamp_utc': '2026-12-06T12:00:00Z',
+            }),
+            200,
+          );
+        });
+
+        final repo = HealthRepository(
+          ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+        );
+
+        await tester.pumpWidget(FoodWiseApp(healthRepository: repo));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Backend bağlantısı yok'), findsOneWidget);
+        expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
+
+        await tester.tap(find.text('Tekrar Dene'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Backend bağlı'), findsOneWidget);
+      },
+    );
+
     testWidgets('Ana sekmeler arası geçiş çalışır', (tester) async {
-      await tester.pumpWidget(const FoodWiseApp());
+      await tester.pumpWidget(
+        FoodWiseApp(healthRepository: _okHealthRepository()),
+      );
+      await tester.pumpAndSettle();
 
       expect(find.text('FoodWise'), findsOneWidget);
       expect(find.text('Ürün Analiz Et'), findsOneWidget);
@@ -28,16 +107,10 @@ void main() {
       expect(find.text('Alerji'), findsOneWidget);
       expect(find.text('Gıda İntoleransı'), findsOneWidget);
 
-      final profileScroll = find.descendant(
-        of: find.byType(Scrollable).last,
-        matching: find.byType(Scrollable),
-      );
       await tester.scrollUntilVisible(
         find.text('Hastalık Kaynaklı'),
         200,
-        scrollable: profileScroll.evaluate().isNotEmpty
-            ? profileScroll
-            : find.byType(Scrollable).last,
+        scrollable: find.byType(Scrollable).last,
       );
       expect(find.text('Hastalık Kaynaklı'), findsOneWidget);
 
@@ -52,7 +125,10 @@ void main() {
     testWidgets(
       'Çelişki bulunmayan üründe "Güvenli" denmez ve çapraz bulaşma notu görünür',
       (tester) async {
-        await tester.pumpWidget(const FoodWiseApp());
+        await tester.pumpWidget(
+          FoodWiseApp(healthRepository: _okHealthRepository()),
+        );
+        await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
           find.text('Sade Pirinç Patlağı'),
@@ -78,7 +154,10 @@ void main() {
     testWidgets(
       'Çelişki içeren üründe kaynak ve veri yeterliliği rozetleri görünür',
       (tester) async {
-        await tester.pumpWidget(const FoodWiseApp());
+        await tester.pumpWidget(
+          FoodWiseApp(healthRepository: _okHealthRepository()),
+        );
+        await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
           find.text('Kakaolu Bisküvi'),
@@ -103,7 +182,10 @@ void main() {
     testWidgets(
       'Belirsiz üründe tanınmayan içerikler açıkça gösterilir',
       (tester) async {
-        await tester.pumpWidget(const FoodWiseApp());
+        await tester.pumpWidget(
+          FoodWiseApp(healthRepository: _okHealthRepository()),
+        );
+        await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
           find.text('Yulaflı Meyve Barı'),
@@ -128,8 +210,15 @@ void main() {
     testWidgets(
       'Etiket giriş ekranında kullanıcı onayı olmadan analiz butonu pasiftir',
       (tester) async {
-        await tester.pumpWidget(const FoodWiseApp());
+        await tester.pumpWidget(
+          FoodWiseApp(healthRepository: _okHealthRepository()),
+        );
+        await tester.pumpAndSettle();
 
+        await tester.scrollUntilVisible(
+          find.text('İçerik Listesini Manuel Gir'),
+          200,
+        );
         final manualCard = find.text('İçerik Listesini Manuel Gir');
         await tester.ensureVisible(manualCard);
         await tester.pumpAndSettle();
@@ -147,7 +236,6 @@ void main() {
           'Pirinç unu, tuz',
         );
         await tester.pump();
-        // Metin girildi ama onay kutusu henüz işaretlenmedi: hâlâ pasif olmalı.
         expect(tester.widget<FilledButton>(buttonFinder).onPressed, isNull);
 
         await tester.tap(find.byType(CheckboxListTile));
@@ -159,7 +247,10 @@ void main() {
     testWidgets('Barkod ekranı açılır ve örnek barkodla analize gider', (
       tester,
     ) async {
-      await tester.pumpWidget(const FoodWiseApp());
+      await tester.pumpWidget(
+        FoodWiseApp(healthRepository: _okHealthRepository()),
+      );
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
       await tester.tap(find.text('Barkod Tara'));
@@ -182,13 +273,14 @@ void main() {
     testWidgets('Geçmiş ekranı yükleniyor, hata ve boş durumlarını gösterir', (
       tester,
     ) async {
-      await tester.pumpWidget(const FoodWiseApp());
+      await tester.pumpWidget(
+        FoodWiseApp(healthRepository: _okHealthRepository()),
+      );
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Geçmiş'));
       await tester.pumpAndSettle();
 
-      // Yükleniyor durumu (CircularProgressIndicator sonsuz animasyonlu olduğu
-      // için burada pumpAndSettle yerine pump kullanılır).
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yükleniyor durumu'));
@@ -196,7 +288,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byType(LoadingView), findsOneWidget);
 
-      // Hata durumu ve "Tekrar Dene"
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -209,7 +300,6 @@ void main() {
       expect(find.byType(ErrorView), findsNothing);
       expect(find.text('Kakaolu Bisküvi'), findsOneWidget);
 
-      // Boş durum
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Boş liste durumu'));

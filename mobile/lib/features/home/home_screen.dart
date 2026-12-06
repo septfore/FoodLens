@@ -6,14 +6,15 @@ import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/status_banner.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
+import 'backend_status_view_model.dart';
 
 /// Uygulamanın ana ekranı.
 ///
 /// Kullanıcıya:
-/// 1. Profilindeki aktif beslenme kısıtlamalarının hızlı özetini,
-/// 2. 3 analiz giriş yolunu (barkod, etiket fotoğrafı, manuel giriş),
-/// 3. Aşama 1 önizlemesi olarak 4 farklı analiz sonucunu inceleme kartlarını
-///    sunar.
+/// 1. Yerel FastAPI backend bağlantı durumunu (canlı `/v1/health` kontrolü),
+/// 2. Profilindeki aktif beslenme kısıtlamalarının hızlı özetini,
+/// 3. 3 analiz giriş yolunu (barkod, etiket fotoğrafı, manuel giriş),
+/// 4. Örnek analiz sonuçlarını sunar.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -36,7 +37,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aşama 1 · Önizleme'),
+              label: const Text('Aşama 2'),
             ),
           ),
         ],
@@ -44,6 +45,10 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          // Backend canlı bağlantı durumu kartı
+          const _BackendStatusCard(),
+          const SizedBox(height: 12),
+
           // Aktif profil özeti (ProfileViewModel değişince burası da güncellenir)
           Card(
             child: Padding(
@@ -173,6 +178,126 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 12),
           const DisclaimerCard(),
         ],
+      ),
+    );
+  }
+}
+
+class _BackendStatusCard extends StatelessWidget {
+  const _BackendStatusCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final vm = context.watch<BackendStatusViewModel>();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: switch (vm.state) {
+          BackendConnectionState.checking => Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Backend bağlantısı kontrol ediliyor...',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+          BackendConnectionState.connected => Row(
+            children: [
+              Icon(
+                Icons.cloud_done_outlined,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Backend bağlı',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    Text(
+                      '${vm.health?.service ?? 'foodwise-api'} · v${vm.health?.version ?? '-'}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Bağlantıyı yeniden kontrol et',
+                onPressed: vm.checkConnection,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          BackendConnectionState.error => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    color: theme.colorScheme.error,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Backend bağlantısı yok',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          vm.errorMessage ?? 'Sunucuya ulaşılamadı.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Hedef adres: ${vm.baseUrl}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonalIcon(
+                  onPressed: vm.checkConnection,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Tekrar Dene'),
+                ),
+              ),
+            ],
+          ),
+        },
       ),
     );
   }

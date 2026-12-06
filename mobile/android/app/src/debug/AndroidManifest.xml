@@ -4,4 +4,9 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Yalnızca yerel geliştirme (debug) derlemesinde Android emülatörünün
+         http://10.0.2.2:8000 yerel backend'ine bağlanmasına izin verir.
+         Release (yayın) derlemesine dahil edilmez; yayında yalnızca HTTPS kullanılır. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>
