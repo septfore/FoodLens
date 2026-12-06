@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
 
-/// Ortam ayarlarını derleme parametrelerinden (`--dart-define`) okur.
+/// Ortam ayarlarını derleme parametrelerinden (`--dart-define` veya
+/// `--dart-define-from-file=dart_defines.json`) okur.
 ///
-/// Gizli API anahtarları (ör. Gemini, Supabase service_role) asla bu dosyaya
-/// veya mobil uygulamaya konmaz. Burada yalnızca uygulamanın konuşacağı
-/// backend adresi gibi genel ayarlar bulunur.
+/// Gizli API anahtarları (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` vb.) asla
+/// mobil uygulamaya konmaz. Burada yalnızca genel (public) istemci bilgileri
+/// bulunur.
 class AppEnv {
   AppEnv._();
 
@@ -12,22 +13,29 @@ class AppEnv {
     'API_BASE_URL',
   );
 
-  /// Çalışılan platforma göre uygun yerel backend adresini seçer:
-  /// - `--dart-define=API_BASE_URL=...` verildiyse her zaman o adres kullanılır.
-  /// - Web (Chrome/Edge) veya masaüstünde: `http://127.0.0.1:8000`
-  /// - Android emülatöründe: `http://10.0.2.2:8000` (`10.0.2.2`, emülatörden
-  ///   geliştirme bilgisayarının `127.0.0.1` adresine açılan köprüdür)
-  ///
-  /// Gerçek bir Android telefonda test etmek istersen bilgisayarının Wi-Fi IP
-  /// adresiyle çalıştırabilirsin:
-  /// `flutter run --dart-define=API_BASE_URL=http://192.168.1.25:8000`
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+
+  static const String _publishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
+
+  static const String _legacyAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
+
+  static String get supabasePublishableKey =>
+      _publishableKey.isNotEmpty ? _publishableKey : _legacyAnonKey;
+
+  static bool get isSupabaseConfigured =>
+      supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+
+  /// Çalışılan platforma göre uygun yerel backend adresini seçer.
   static String get apiBaseUrl => resolveApiBaseUrl(
     overrideUrl: _definedApiBaseUrl,
     isWeb: kIsWeb,
     platform: defaultTargetPlatform,
   );
 
-  /// Test edilebilir adres çözümleyici.
   @visibleForTesting
   static String resolveApiBaseUrl({
     String overrideUrl = '',

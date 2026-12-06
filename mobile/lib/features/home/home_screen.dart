@@ -37,7 +37,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aşama 3'),
+              label: const Text('Aşama 4'),
             ),
           ),
         ],
@@ -72,13 +72,35 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       TextButton(
-                        onPressed: onOpenProfileTab,
-                        child: const Text('Düzenle'),
+                        onPressed: profileVm.isAuthenticated
+                            ? onOpenProfileTab
+                            : () => Navigator.of(context).pushNamed(
+                                  AppRoutes.auth,
+                                ),
+                        child: Text(
+                          profileVm.isAuthenticated ? 'Düzenle' : 'Giriş Yap',
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  if (profileVm.restrictions.isEmpty)
+                  if (!profileVm.isAuthenticated)
+                    Text(
+                      'Beslenme kısıtlamalarınızı kaydetmek için giriş yapın. '
+                      'Barkod sorgulama giriş yapmadan da çalışır.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else if (!profileVm.hasHealthConsent)
+                    Text(
+                      'Kısıtlama ekleyebilmek için Profil sekmesinden KVKK '
+                      'açık rızasını onaylayın.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else if (profileVm.restrictions.isEmpty)
                     Text(
                       'Henüz kısıtlama seçilmedi. Profil sekmesinden '
                       'alerji veya beslenme tercihlerinizi ekleyebilirsiniz.',

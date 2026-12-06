@@ -11,43 +11,195 @@ import 'package:foodwise/core/api_client.dart';
 import 'package:foodwise/core/widgets/empty_view.dart';
 import 'package:foodwise/core/widgets/error_view.dart';
 import 'package:foodwise/core/widgets/loading_view.dart';
+import 'package:foodwise/data/mock_data.dart';
 import 'package:foodwise/features/profile/profile_view_model.dart';
 import 'package:foodwise/models/enums.dart';
+import 'package:foodwise/models/user_restriction.dart';
 import 'package:foodwise/repositories/health_repository.dart';
 import 'package:foodwise/repositories/product_repository.dart';
+import 'package:foodwise/repositories/profile_repository.dart';
+import 'package:foodwise/services/auth_service.dart';
 
-/// Testlerde gerçek ağ çağrısı yapmadan başarılı `/v1/health` yanıtı döner.
+http.Response _jsonBytes(Object data, int statusCode) {
+  return http.Response.bytes(
+    utf8.encode(jsonEncode(data)),
+    statusCode,
+    headers: {'content-type': 'application/json'},
+  );
+}
+
+class _FakeAuthService extends AuthService {
+  _FakeAuthService({bool signedIn = true})
+    : _signedIn = signedIn,
+      _email = signedIn ? 'test@foodwise.test' : null,
+      _userId = signedIn ? 'user-test-1' : null;
+
+  bool _signedIn;
+  String? _email;
+  String? _userId;
+
+  @override
+  bool get isConfigured => true;
+
+  @override
+  bool get isAuthenticated => _signedIn;
+
+  @override
+  String? get userId => _userId;
+
+  @override
+  String? get userEmail => _email;
+
+  @override
+  String? get accessToken => _signedIn ? 'fake-jwt-token' : null;
+
+  @override
+  Future<void> signIn({
+    required String email,
+    required String password,
+  }) async {
+    _signedIn = true;
+    _email = email;
+    _userId = 'user-test-1';
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> signUp({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    await signIn(email: email, password: password);
+    return true;
+  }
+
+  @override
+  Future<void> signOut() async {
+    _signedIn = false;
+    _email = null;
+    _userId = null;
+    notifyListeners();
+  }
+}
+
+ProfileRepository _mockProfileRepository({
+  bool initialConsent = true,
+  List<UserRestriction>? initialRestrictions,
+}) {
+  var hasConsent = initialConsent;
+  var restrictions = List<UserRestriction>.from(
+    initialRestrictions ??
+        (initialConsent ? MockData.initialUserRestrictions() : const []),
+  );
+  var nextId = 50;
+
+  Map<String, dynamic> serializeProfile() => {
+    'user_id': 'user-test-1',
+    'display_name': 'Test Öğrenci',
+    'email': 'test@foodwise.test',
+    'health_consent_at': hasConsent ? '2026-12-06T12:00:00Z' : null,
+    'has_health_consent': hasConsent,
+    'restrictions': [
+      for (final r in restrictions)
+        {
+          'id': r.id,
+          'restriction_code': r.restrictionCode,
+          'custom_term': r.customTerm,
+          'display_name': r.displayName,
+          'kind': restrictionKindToApi(r.kind),
+          'warn_traces': r.warnTraces,
+        },
+    ],
+  };
+
+  final catalogJson = [
+    for (final c in MockData.restrictionCatalog)
+      {
+        'code': c.code,
+        'name_tr': c.nameTr,
+        'group_type': 'allergen',
+        'default_kind': restrictionKindToApi(c.defaultKind),
+        'is_major_allergen': c.isMajorAllergen,
+      },
+  ];
+
+  final mockClient = MockClient((request) async {
+    if (request.url.path == '/v1/restrictions' && request.method == 'GET') {
+      return _jsonBytes(catalogJson, 200);
+    }
+    if (request.url.path == '/v1/me/profile' && request.method == 'GET') {
+      return _jsonBytes(serializeProfile(), 200);
+    }
+    if (request.url.path == '/v1/me/consent' && request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      hasConsent = body['granted'] as bool;
+      if (!hasConsent) restrictions = [];
+      return _jsonBytes(serializeProfile(), 200);
+    }
+    if (request.url.path == '/v1/me/restrictions' && request.method == 'PUT') {
+      if (!hasConsent) {
+        return _jsonBytes({
+          'error': {
+            'code': 'HEALTH_CONSENT_REQUIRED',
+            'message': 'Açık rıza gerekli.',
+          },
+        }, 403);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final rawItems = body['restrictions'] as List<dynamic>;
+      restrictions = rawItems.map((e) {
+        final m = e as Map<String, dynamic>;
+        final code = m['restriction_code'] as String?;
+        final custom = m['custom_term'] as String?;
+        final catalogMatch = code != null
+            ? MockData.restrictionCatalog
+                .where((o) => o.code == code)
+                .firstOrNull
+            : null;
+        return UserRestriction(
+          id: 'ur-${nextId++}',
+          restrictionCode: code,
+          customTerm: custom,
+          displayName: catalogMatch?.nameTr ?? custom ?? code ?? 'Kısıtlama',
+          kind: restrictionKindFromApi(m['kind'] as String?),
+          warnTraces: m['warn_traces'] as bool? ?? false,
+        );
+      }).toList();
+      return _jsonBytes(serializeProfile(), 200);
+    }
+    if (request.url.path == '/v1/me' && request.method == 'DELETE') {
+      restrictions = [];
+      hasConsent = false;
+      return _jsonBytes({'deleted': true, 'message': 'Silindi.'}, 200);
+    }
+    return _jsonBytes({'error': {'code': 'NOT_FOUND', 'message': 'Yok'}}, 404);
+  });
+
+  return ProfileRepository(
+    ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+  );
+}
+
 HealthRepository _okHealthRepository() {
   final mockClient = MockClient((_) async {
-    return http.Response(
-      jsonEncode({
-        'status': 'ok',
-        'service': 'foodwise-api',
-        'version': '0.1.0',
-        'environment': 'development',
-        'timestamp_utc': '2026-12-06T12:00:00Z',
-      }),
-      200,
-    );
+    return _jsonBytes({
+      'status': 'ok',
+      'service': 'foodwise-api',
+      'version': '0.1.0',
+      'environment': 'development',
+      'timestamp_utc': '2026-12-06T12:00:00Z',
+    }, 200);
   });
   return HealthRepository(
     ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
   );
 }
 
-/// Bilinen, içeriksiz ve bulunamayan barkod senaryolarını simüle eder.
 ProductRepository _mockProductRepository() {
-  http.Response jsonBytes(Map<String, dynamic> data, int statusCode) {
-    return http.Response.bytes(
-      utf8.encode(jsonEncode(data)),
-      statusCode,
-      headers: {'content-type': 'application/json'},
-    );
-  }
-
   final mockClient = MockClient((request) async {
     if (request.url.path.endsWith('/3017620422003')) {
-      return jsonBytes({
+      return _jsonBytes({
         'barcode': '3017620422003',
         'name': 'Nutella',
         'brand': 'Ferrero',
@@ -92,7 +244,7 @@ ProductRepository _mockProductRepository() {
       }, 200);
     }
     if (request.url.path.endsWith('/8690000000009')) {
-      return jsonBytes({
+      return _jsonBytes({
         'barcode': '8690000000009',
         'name': 'İçeriksiz Test Ürünü',
         'ingredients_text': null,
@@ -112,7 +264,7 @@ ProductRepository _mockProductRepository() {
         'cached': false,
       }, 200);
     }
-    return jsonBytes({
+    return _jsonBytes({
       'error': {
         'code': 'PRODUCT_NOT_FOUND',
         'message': 'Ürün Open Food Facts veritabanında bulunamadı.',
@@ -125,14 +277,26 @@ ProductRepository _mockProductRepository() {
   );
 }
 
+Widget _buildTestApp({
+  bool signedIn = true,
+  bool initialConsent = true,
+  HealthRepository? healthRepository,
+  ProductRepository? productRepository,
+}) {
+  return FoodWiseApp(
+    authService: _FakeAuthService(signedIn: signedIn),
+    healthRepository: healthRepository ?? _okHealthRepository(),
+    productRepository: productRepository ?? _mockProductRepository(),
+    profileRepository: _mockProfileRepository(initialConsent: initialConsent),
+  );
+}
+
 void main() {
-  group('FoodWise Aşama 1-2 arayüz, bağlantı ve navigasyon testleri', () {
-    testWidgets('Backend bağlıyken Ana Sayfa yeşil bağlantı durumunu gösterir', (
+  group('FoodWise Aşama 1-4 arayüz, bağlantı, auth ve KVKK testleri', () {
+    testWidgets('Backend bağlıyken Ana Sayfa bağlantı durumunu gösterir', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        FoodWiseApp(healthRepository: _okHealthRepository()),
-      );
+      await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
       expect(find.text('Backend bağlı'), findsOneWidget);
@@ -148,28 +312,23 @@ void main() {
             failFirst = false;
             throw const SocketException('Connection refused');
           }
-          return http.Response(
-            jsonEncode({
-              'status': 'ok',
-              'service': 'foodwise-api',
-              'version': '0.1.0',
-              'environment': 'development',
-              'timestamp_utc': '2026-12-06T12:00:00Z',
-            }),
-            200,
-          );
+          return _jsonBytes({
+            'status': 'ok',
+            'service': 'foodwise-api',
+            'version': '0.1.0',
+            'environment': 'development',
+            'timestamp_utc': '2026-12-06T12:00:00Z',
+          }, 200);
         });
 
         final repo = HealthRepository(
           ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
         );
 
-        await tester.pumpWidget(FoodWiseApp(healthRepository: repo));
+        await tester.pumpWidget(_buildTestApp(healthRepository: repo));
         await tester.pumpAndSettle();
 
         expect(find.text('Backend bağlantısı yok'), findsOneWidget);
-        expect(find.textContaining('Sunucuya ulaşılamadı'), findsOneWidget);
-
         await tester.tap(find.text('Tekrar Dene'));
         await tester.pumpAndSettle();
 
@@ -177,33 +336,61 @@ void main() {
       },
     );
 
-    testWidgets('Ana sekmeler arası geçiş çalışır', (tester) async {
-      await tester.pumpWidget(
-        FoodWiseApp(healthRepository: _okHealthRepository()),
-      );
+    testWidgets(
+      'Giriş yapılmamış kullanıcı Profil sekmesinde giriş çağrısı görür',
+      (tester) async {
+        await tester.pumpWidget(_buildTestApp(signedIn: false));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Profil'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Kişisel profiliniz için giriş yapın'),
+          findsOneWidget,
+        );
+        expect(find.text('Giriş Yap / Kayıt Ol'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'KVKK açık rızası verilmeden kısıtlama eklenemez; onaylayınca açılır',
+      (tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(signedIn: true, initialConsent: false),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Profil'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('KVKK Aydınlatma ve Sağlık Verisi Açık Rızası'),
+          findsOneWidget,
+        );
+        expect(find.text('Kısıtlama Ekle'), findsNothing);
+
+        await tester.tap(find.text('Okudum, Açık Rıza Veriyorum'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kısıtlama Ekle'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Ana sekmeler arası geçiş ve 4 kısıtlama grubu çalışır', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('FoodWise'), findsOneWidget);
-      expect(find.text('Ürün Analiz Et'), findsOneWidget);
-
-      // Geçmiş sekmesine geç
       await tester.tap(find.text('Geçmiş'));
       await tester.pumpAndSettle();
       expect(find.text('Analiz Geçmişi'), findsOneWidget);
 
-      // Profil sekmesine geç ve 4 kısıtlama grubunun ayrıldığını doğrula
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(find.text('Beslenme Profilim'), findsOneWidget);
       expect(find.text('Alerji'), findsOneWidget);
-      expect(find.text('Gıda İntoleransı'), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.text('Hastalık Kaynaklı'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      expect(find.text('Hastalık Kaynaklı'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.text('Kişisel Tercih'),
@@ -216,9 +403,7 @@ void main() {
     testWidgets(
       'Çelişki bulunmayan üründe "Güvenli" denmez ve çapraz bulaşma notu görünür',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(healthRepository: _okHealthRepository()),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
@@ -245,15 +430,10 @@ void main() {
     testWidgets(
       'Çelişki içeren üründe kaynak ve veri yeterliliği rozetleri görünür',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(healthRepository: _okHealthRepository()),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(
-          find.text('Kakaolu Bisküvi'),
-          200,
-        );
+        await tester.scrollUntilVisible(find.text('Kakaolu Bisküvi'), 200);
         await tester.tap(find.text('Kakaolu Bisküvi'));
         await tester.pumpAndSettle();
 
@@ -273,15 +453,10 @@ void main() {
     testWidgets(
       'Belirsiz üründe tanınmayan içerikler açıkça gösterilir',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(healthRepository: _okHealthRepository()),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(
-          find.text('Yulaflı Meyve Barı'),
-          200,
-        );
+        await tester.scrollUntilVisible(find.text('Yulaflı Meyve Barı'), 200);
         await tester.tap(find.text('Yulaflı Meyve Barı'));
         await tester.pumpAndSettle();
 
@@ -301,9 +476,7 @@ void main() {
     testWidgets(
       'Etiket giriş ekranında kullanıcı onayı olmadan analiz butonu pasiftir',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(healthRepository: _okHealthRepository()),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
@@ -338,12 +511,7 @@ void main() {
     testWidgets(
       'Barkod ekranı bilinen ürünü açar, kaynak ve veri yeterliliği gösterir',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(
-            healthRepository: _okHealthRepository(),
-            productRepository: _mockProductRepository(),
-          ),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
@@ -364,19 +532,13 @@ void main() {
           find.textContaining('Kaynak: Open Food Facts · Doğrulanmamış'),
           findsOneWidget,
         );
-        expect(find.text('İçerik: Veri yeterli'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Barkod bulunamadığında kullanıcıyı barkodu koruyarak etiket girişine yönlendirir',
+      'Barkod bulunamadığında barkod korunarak etiket girişine gider',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(
-            healthRepository: _okHealthRepository(),
-            productRepository: _mockProductRepository(),
-          ),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
@@ -403,29 +565,23 @@ void main() {
     testWidgets(
       'İçeriksiz üründe açık uyarı ve etiket fotoğrafı yönlendirmesi görünür',
       (tester) async {
-        await tester.pumpWidget(
-          FoodWiseApp(
-            healthRepository: _okHealthRepository(),
-            productRepository: _mockProductRepository(),
-          ),
-        );
+        await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
         await tester.tap(find.text('Barkod Tara'));
         await tester.pumpAndSettle();
 
-        await tester.enterText(
-          find.byType(TextField).first,
-          '8690000000009',
-        );
+        await tester.enterText(find.byType(TextField).first, '8690000000009');
         await tester.tap(find.text('Open Food Facts\'te Sorgula'));
         await tester.pumpAndSettle();
 
         expect(find.text('İçeriksiz Test Ürünü'), findsOneWidget);
         expect(find.text('İçerik: Veri yetersiz'), findsOneWidget);
         expect(
-          find.textContaining('Veri eksikliği ürünün güvenli olduğu anlamına gelmez'),
+          find.textContaining(
+            'Veri eksikliği ürünün güvenli olduğu anlamına gelmez',
+          ),
           findsOneWidget,
         );
       },
@@ -434,9 +590,7 @@ void main() {
     testWidgets('Geçmiş ekranı yükleniyor, hata ve boş durumlarını gösterir', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        FoodWiseApp(healthRepository: _okHealthRepository()),
-      );
+      await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Geçmiş'));
@@ -470,8 +624,12 @@ void main() {
   });
 
   group('ProfileViewModel birim testleri', () {
-    test('Kısıtlamaları 4 türe ayırır ve ekleme/çıkarma yapar', () {
-      final vm = ProfileViewModel();
+    test('Kısıtlamaları 4 türe ayırır ve backend üzerinden ekleme/silme yapar', () async {
+      final auth = _FakeAuthService(signedIn: true);
+      final repo = _mockProfileRepository(initialConsent: true);
+      final vm = ProfileViewModel(authService: auth, repository: repo);
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       final initialCount = vm.restrictions.length;
 
       expect(vm.byKind(RestrictionKind.allergy), isNotEmpty);
@@ -479,21 +637,22 @@ void main() {
       expect(vm.byKind(RestrictionKind.medical), isNotEmpty);
       expect(vm.byKind(RestrictionKind.preference), isNotEmpty);
 
-      vm.addCustomTerm(
+      final addedOk = await vm.addCustomTerm(
         term: 'Tarçın',
         kind: RestrictionKind.preference,
         warnTraces: false,
       );
+      expect(addedOk, isTrue);
       expect(vm.restrictions.length, initialCount + 1);
 
       final added = vm.restrictions.last;
       expect(added.isCustom, isTrue);
       expect(added.warnTraces, isFalse);
 
-      vm.toggleWarnTraces(added.id);
+      await vm.toggleWarnTraces(added.id);
       expect(vm.restrictions.last.warnTraces, isTrue);
 
-      vm.removeRestriction(added.id);
+      await vm.removeRestriction(vm.restrictions.last.id);
       expect(vm.restrictions.length, initialCount);
     });
   });

@@ -5,6 +5,7 @@ API anahtarları ve gizli bilgiler asla bu dosyaya yazılmaz; yalnızca yerel
 """
 
 from functools import lru_cache
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,20 @@ class Settings(BaseSettings):
     off_cache_ttl_seconds: int = 3600
     # OFF ürün okuma sınırı 15 istek/dk; güvenlik payı ile 12 istek/dk uyguluyoruz.
     off_max_requests_per_minute: int = 12
+
+    # Supabase ayarları (yalnızca .env'den okunur)
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+    supabase_secret_key: str = ""
+    supabase_timeout_seconds: float = 8.0
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _normalize_supabase_url(cls, value: str) -> str:
+        cleaned = value.strip().rstrip("/")
+        if cleaned.endswith("/rest/v1"):
+            cleaned = cleaned[: -len("/rest/v1")]
+        return cleaned
 
     model_config = SettingsConfigDict(
         env_file=".env",

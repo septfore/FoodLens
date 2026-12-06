@@ -1,7 +1,6 @@
 import 'enums.dart';
 
-/// Kısıtlama kataloğundaki standart bir öğeyi temsil eder.
-/// Aşama 4'te backend'deki `restrictions` tablosundan gelecek.
+/// Kısıtlama kataloğundaki standart bir öğeyi temsil eder (`GET /v1/restrictions`).
 class RestrictionOption {
   const RestrictionOption({
     required this.code,
@@ -14,6 +13,15 @@ class RestrictionOption {
   final String nameTr;
   final RestrictionKind defaultKind;
   final bool isMajorAllergen;
+
+  factory RestrictionOption.fromJson(Map<String, dynamic> json) {
+    return RestrictionOption(
+      code: json['code'] as String? ?? '',
+      nameTr: json['name_tr'] as String? ?? '',
+      defaultKind: restrictionKindFromApi(json['default_kind'] as String?),
+      isMajorAllergen: json['is_major_allergen'] as bool? ?? false,
+    );
+  }
 }
 
 /// Kullanıcının profiline eklediği tek bir beslenme kısıtlaması.
@@ -49,4 +57,37 @@ class UserRestriction {
       warnTraces: warnTraces ?? this.warnTraces,
     );
   }
+
+  factory UserRestriction.fromJson(Map<String, dynamic> json) {
+    return UserRestriction(
+      id: json['id'] as String? ?? '',
+      restrictionCode: json['restriction_code'] as String?,
+      customTerm: json['custom_term'] as String?,
+      displayName: json['display_name'] as String? ?? 'Kısıtlama',
+      kind: restrictionKindFromApi(json['kind'] as String?),
+      warnTraces: json['warn_traces'] as bool? ?? false,
+    );
+  }
+
+  /// Backend `PUT /v1/me/restrictions` isteği için JSON gövdesi.
+  Map<String, dynamic> toApiInputJson() => {
+    if (restrictionCode != null) 'restriction_code': restrictionCode,
+    if (customTerm != null) 'custom_term': customTerm,
+    'kind': restrictionKindToApi(kind),
+    'warn_traces': warnTraces,
+  };
 }
+
+RestrictionKind restrictionKindFromApi(String? raw) => switch (raw) {
+  'allergy' => RestrictionKind.allergy,
+  'intolerance' => RestrictionKind.intolerance,
+  'medical' => RestrictionKind.medical,
+  _ => RestrictionKind.preference,
+};
+
+String restrictionKindToApi(RestrictionKind kind) => switch (kind) {
+  RestrictionKind.allergy => 'allergy',
+  RestrictionKind.intolerance => 'intolerance',
+  RestrictionKind.medical => 'medical',
+  RestrictionKind.preference => 'preference',
+};

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/widgets/error_view.dart';
 import '../features/analysis/analysis_screen.dart';
+import '../features/auth/auth_screen.dart';
 import '../features/label_input/label_input_screen.dart';
 import '../features/product/product_detail_screen.dart';
 import '../features/scan/scan_screen.dart';
@@ -14,6 +15,7 @@ class AppRoutes {
   AppRoutes._();
 
   static const String home = '/';
+  static const String auth = '/auth';
   static const String scan = '/scan';
   static const String productDetail = '/product';
   static const String labelInput = '/label-input';
@@ -30,6 +32,12 @@ class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => const AppShellScreen(),
+        );
+
+      case AppRoutes.auth:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const AuthScreen(),
         );
 
       case AppRoutes.scan:

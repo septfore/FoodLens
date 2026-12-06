@@ -39,7 +39,17 @@ class ApiClient {
     final uri = _buildUri(path, queryParameters: queryParameters);
     final headers = await _buildHeaders();
 
-    return _send(() => _httpClient.get(uri, headers: headers));
+    return _sendObject(() => _httpClient.get(uri, headers: headers));
+  }
+
+  Future<List<dynamic>> getJsonList(
+    String path, {
+    Map<String, String>? queryParameters,
+  }) async {
+    final uri = _buildUri(path, queryParameters: queryParameters);
+    final headers = await _buildHeaders();
+
+    return _sendList(() => _httpClient.get(uri, headers: headers));
   }
 
   Future<Map<String, dynamic>> postJson(
@@ -49,7 +59,7 @@ class ApiClient {
     final uri = _buildUri(path);
     final headers = await _buildHeaders(hasJsonBody: true);
 
-    return _send(
+    return _sendObject(
       () => _httpClient.post(
         uri,
         headers: headers,
@@ -65,7 +75,7 @@ class ApiClient {
     final uri = _buildUri(path);
     final headers = await _buildHeaders(hasJsonBody: true);
 
-    return _send(
+    return _sendObject(
       () => _httpClient.put(
         uri,
         headers: headers,
@@ -78,7 +88,7 @@ class ApiClient {
     final uri = _buildUri(path);
     final headers = await _buildHeaders();
 
-    return _send(() => _httpClient.delete(uri, headers: headers));
+    return _sendObject(() => _httpClient.delete(uri, headers: headers));
   }
 
   void dispose() {
@@ -110,12 +120,58 @@ class ApiClient {
     return headers;
   }
 
-  Future<Map<String, dynamic>> _send(
+  Future<Map<String, dynamic>> _sendObject(
     Future<http.Response> Function() request,
   ) async {
-    http.Response response;
+    final response = await _performRequest(request);
+    final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
+    final decoded = _tryDecodeJson(bodyText);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (bodyText.trim().isEmpty) {
+        return const <String, dynamic>{};
+      }
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      throw ApiException(
+        type: ApiErrorType.invalidResponse,
+        statusCode: response.statusCode,
+        code: 'INVALID_JSON',
+        message: 'Sunucudan beklenmeyen biçimde yanıt alındı.',
+      );
+    }
+
+    _throwHttpError(response.statusCode, decoded);
+  }
+
+  Future<List<dynamic>> _sendList(
+    Future<http.Response> Function() request,
+  ) async {
+    final response = await _performRequest(request);
+    final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
+    final decoded = _tryDecodeJson(bodyText);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (decoded is List<dynamic>) {
+        return decoded;
+      }
+      throw ApiException(
+        type: ApiErrorType.invalidResponse,
+        statusCode: response.statusCode,
+        code: 'INVALID_JSON',
+        message: 'Sunucudan beklenmeyen liste yanıtı alındı.',
+      );
+    }
+
+    _throwHttpError(response.statusCode, decoded);
+  }
+
+  Future<http.Response> _performRequest(
+    Future<http.Response> Function() request,
+  ) async {
     try {
-      response = await request().timeout(timeout);
+      return await request().timeout(timeout);
     } on TimeoutException catch (e) {
       if (kDebugMode) {
         debugPrint('ApiClient timeout ($_baseUrl): $e');
@@ -145,32 +201,9 @@ class ApiClient {
         message: 'Ağ bağlantısı kurulamadı. Lütfen bağlantınızı kontrol edin.',
       );
     }
-
-    return _handleResponse(response);
   }
 
-  Map<String, dynamic> _handleResponse(http.Response response) {
-    // FastAPI `application/json` yanıtlarında `charset=utf-8` başlıkta yoksa
-    // `response.body` Latin-1 varsayımıyla Türkçe karakterleri bozabilir.
-    // Bu nedenle ham baytları her zaman doğrudan UTF-8 olarak çözüyoruz.
-    final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
-    final decoded = _tryDecodeJson(bodyText);
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (bodyText.trim().isEmpty) {
-        return const <String, dynamic>{};
-      }
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
-      }
-      throw ApiException(
-        type: ApiErrorType.invalidResponse,
-        statusCode: response.statusCode,
-        code: 'INVALID_JSON',
-        message: 'Sunucudan beklenmeyen biçimde yanıt alındı.',
-      );
-    }
-
+  Never _throwHttpError(int statusCode, Object? decoded) {
     // Backend'in standart {"error": {"code", "message", "suggested_action"}} biçimi
     String? errorCode;
     String? errorMessage;
@@ -184,11 +217,11 @@ class ApiClient {
       suggestedAction = err['suggested_action'] as String?;
     }
 
-    final type = _errorTypeFromStatus(response.statusCode);
+    final type = _errorTypeFromStatus(statusCode);
     throw ApiException(
       type: type,
-      statusCode: response.statusCode,
-      code: errorCode ?? 'HTTP_${response.statusCode}',
+      statusCode: statusCode,
+      code: errorCode ?? 'HTTP_$statusCode',
       message: errorMessage ?? _defaultMessageForType(type),
       suggestedAction: suggestedAction,
     );
