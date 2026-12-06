@@ -1,240 +1,154 @@
 import 'package:flutter/foundation.dart';
 
-import '../../core/api_exception.dart';
+import '../../data/restriction_catalog.dart';
 import '../../models/enums.dart';
-import '../../models/user_profile.dart';
+import '../../models/local_profile.dart';
 import '../../models/user_restriction.dart';
-import '../../repositories/profile_repository.dart';
-import '../../services/auth_service.dart';
+import '../../services/local_profile_storage.dart';
 
-/// Profil ekranının yaşam döngüsü durumları.
-enum ProfileViewState { signedOut, loading, loaded, error }
-
-/// Kullanıcının kalıcı profilini, KVKK açık rıza durumunu ve kısıtlamalarını
-/// backend (`FastAPI → Supabase PostgreSQL`) üzerinden yöneten ViewModel.
+/// Kullanıcının cihaz içi yerel profilini ve beslenme kısıtlamalarını yöneten
+/// ViewModel.
+///
+/// Her değişiklik anında `LocalProfileStorage` (`SharedPreferences`) üzerinden
+/// cihaza kaydedilir; kişisel sağlık verisi hiçbir sunucuda hesapla tutulmaz.
 class ProfileViewModel extends ChangeNotifier {
-  ProfileViewModel({
-    required this.authService,
-    required this.repository,
-  }) {
-    authService.addListener(_onAuthChanged);
-    _syncWithAuth();
+  ProfileViewModel({required this.storage}) {
+    loadProfile();
   }
 
-  final AuthService authService;
-  final ProfileRepository repository;
+  final LocalProfileStorage storage;
 
-  ProfileViewState _state = ProfileViewState.signedOut;
-  UserProfile? _profile;
-  List<RestrictionOption> _catalog = const <RestrictionOption>[];
-  String? _errorMessage;
-  String? _actionError;
-  bool _isSaving = false;
-  String? _loadedUserId;
+  LocalProfile _profile = LocalProfile.empty();
+  bool _isLoading = true;
+  int _nextLocalId = 1000;
 
-  ProfileViewState get state => _state;
-  UserProfile? get profile => _profile;
-  List<RestrictionOption> get catalog => List.unmodifiable(_catalog);
+  LocalProfile get profile => _profile;
+  bool get isLoading => _isLoading;
+  bool get isOnboardingCompleted => _profile.onboardingCompleted;
+  String get displayName => _profile.displayName;
+  String get avatarId => _profile.avatarId;
+
+  List<RestrictionOption> get catalog => RestrictionCatalog.all;
   List<UserRestriction> get restrictions =>
-      List.unmodifiable(_profile?.restrictions ?? const <UserRestriction>[]);
-  bool get hasHealthConsent => _profile?.hasHealthConsent ?? false;
-  bool get isAuthenticated => authService.isAuthenticated;
-  String? get userEmail => _profile?.email ?? authService.userEmail;
-  String? get errorMessage => _errorMessage;
-  String? get actionError => _actionError;
-  bool get isSaving => _isSaving;
+      List.unmodifiable(_profile.restrictions);
 
   List<UserRestriction> byKind(RestrictionKind kind) {
-    return restrictions.where((item) => item.kind == kind).toList();
+    return _profile.restrictions.where((item) => item.kind == kind).toList();
   }
 
   bool hasCode(String code) {
-    return restrictions.any((item) => item.restrictionCode == code);
-  }
-
-  void clearActionError() {
-    _actionError = null;
-  }
-
-  void _onAuthChanged() {
-    _syncWithAuth();
-  }
-
-  void _syncWithAuth() {
-    if (!authService.isAuthenticated) {
-      _loadedUserId = null;
-      _profile = null;
-      _catalog = const <RestrictionOption>[];
-      _errorMessage = null;
-      _actionError = null;
-      _state = ProfileViewState.signedOut;
-      notifyListeners();
-      return;
-    }
-
-    if (_loadedUserId != authService.userId ||
-        _state == ProfileViewState.signedOut) {
-      loadProfile();
-    }
+    return _profile.restrictions.any((item) => item.restrictionCode == code);
   }
 
   Future<void> loadProfile() async {
-    if (!authService.isAuthenticated) {
-      _state = ProfileViewState.signedOut;
-      notifyListeners();
-      return;
-    }
-
-    _state = ProfileViewState.loading;
-    _errorMessage = null;
-    _actionError = null;
+    _isLoading = true;
     notifyListeners();
 
-    try {
-      final results = await Future.wait([
-        repository.fetchProfile(),
-        repository.listCatalog(),
-      ]);
-      _profile = results[0] as UserProfile;
-      _catalog = results[1] as List<RestrictionOption>;
-      _loadedUserId = authService.userId;
-      _state = ProfileViewState.loaded;
-    } on ApiException catch (e) {
-      _errorMessage = e.message;
-      _state = ProfileViewState.error;
-    } catch (_) {
-      _errorMessage = 'Profil bilgileri yüklenemedi.';
-      _state = ProfileViewState.error;
-    }
-
+    _profile = await storage.loadProfile();
+    _isLoading = false;
     notifyListeners();
   }
 
-  Future<bool> setHealthConsent({required bool granted}) async {
-    _isSaving = true;
-    _actionError = null;
+  Future<void> completeOnboarding({
+    required String displayName,
+    required String avatarId,
+    required List<UserRestriction> restrictions,
+  }) async {
+    _profile = LocalProfile(
+      displayName: displayName.trim(),
+      avatarId: avatarId,
+      onboardingCompleted: true,
+      privacyAcknowledged: true,
+      restrictions: restrictions,
+    );
+    await storage.saveProfile(_profile);
     notifyListeners();
-
-    try {
-      _profile = await repository.updateHealthConsent(granted: granted);
-      return true;
-    } on ApiException catch (e) {
-      _actionError = e.message;
-      return false;
-    } catch (_) {
-      _actionError = 'Açık rıza durumu güncellenemedi.';
-      return false;
-    } finally {
-      _isSaving = false;
-      notifyListeners();
-    }
   }
 
-  Future<bool> addFromCatalog({
+  Future<void> updateIdentity({
+    required String displayName,
+    required String avatarId,
+  }) async {
+    final cleaned = displayName.trim();
+    if (cleaned.isEmpty) return;
+
+    _profile = _profile.copyWith(
+      displayName: cleaned,
+      avatarId: avatarId,
+    );
+    await storage.saveProfile(_profile);
+    notifyListeners();
+  }
+
+  Future<void> addFromCatalog({
     required RestrictionOption option,
     required RestrictionKind kind,
     required bool warnTraces,
   }) async {
-    if (hasCode(option.code)) return true;
+    if (hasCode(option.code)) return;
 
     final nextList = [
-      ...restrictions,
+      ..._profile.restrictions,
       UserRestriction(
-        id: 'pending',
+        id: 'loc-${_nextLocalId++}',
         restrictionCode: option.code,
         displayName: option.nameTr,
         kind: kind,
         warnTraces: warnTraces,
       ),
     ];
-    return _persistRestrictions(nextList);
+    await _saveRestrictions(nextList);
   }
 
-  Future<bool> addCustomTerm({
+  Future<void> addCustomTerm({
     required String term,
     required RestrictionKind kind,
     required bool warnTraces,
   }) async {
     final cleaned = term.trim();
-    if (cleaned.isEmpty) return false;
+    if (cleaned.isEmpty) return;
 
     final nextList = [
-      ...restrictions,
+      ..._profile.restrictions,
       UserRestriction(
-        id: 'pending',
+        id: 'loc-${_nextLocalId++}',
         customTerm: cleaned,
         displayName: cleaned,
         kind: kind,
         warnTraces: warnTraces,
       ),
     ];
-    return _persistRestrictions(nextList);
+    await _saveRestrictions(nextList);
   }
 
-  Future<bool> toggleWarnTraces(String id) async {
+  Future<void> toggleWarnTraces(String id) async {
     final nextList = [
-      for (final item in restrictions)
+      for (final item in _profile.restrictions)
         if (item.id == id)
           item.copyWith(warnTraces: !item.warnTraces)
         else
           item,
     ];
-    return _persistRestrictions(nextList);
+    await _saveRestrictions(nextList);
   }
 
-  Future<bool> removeRestriction(String id) async {
-    final nextList = restrictions.where((item) => item.id != id).toList();
-    return _persistRestrictions(nextList);
+  Future<void> removeRestriction(String id) async {
+    final nextList = _profile.restrictions
+        .where((item) => item.id != id)
+        .toList();
+    await _saveRestrictions(nextList);
   }
 
-  Future<bool> deleteAccount() async {
-    _isSaving = true;
-    _actionError = null;
+  /// Tüm yerel profil ve kısıtlama verilerini siler ve ilk kuruluma döner.
+  Future<void> resetProfile() async {
+    await storage.clearProfile();
+    _profile = LocalProfile.empty();
     notifyListeners();
-
-    try {
-      await repository.deleteAccount();
-      await authService.signOut();
-      return true;
-    } on ApiException catch (e) {
-      _actionError = e.message;
-      return false;
-    } catch (_) {
-      _actionError = 'Hesap silinirken bir hata oluştu.';
-      return false;
-    } finally {
-      _isSaving = false;
-      notifyListeners();
-    }
   }
 
-  Future<void> signOut() async {
-    await authService.signOut();
-  }
-
-  Future<bool> _persistRestrictions(List<UserRestriction> nextList) async {
-    _isSaving = true;
-    _actionError = null;
+  Future<void> _saveRestrictions(List<UserRestriction> nextList) async {
+    _profile = _profile.copyWith(restrictions: nextList);
+    await storage.saveProfile(_profile);
     notifyListeners();
-
-    try {
-      _profile = await repository.replaceRestrictions(nextList);
-      return true;
-    } on ApiException catch (e) {
-      _actionError = e.message;
-      return false;
-    } catch (_) {
-      _actionError = 'Kısıtlamalar kaydedilemedi.';
-      return false;
-    } finally {
-      _isSaving = false;
-      notifyListeners();
-    }
-  }
-
-  @override
-  void dispose() {
-    authService.removeListener(_onAuthChanged);
-    super.dispose();
   }
 }

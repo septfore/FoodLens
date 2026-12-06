@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../config/router.dart';
 import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/status_banner.dart';
+import '../../models/avatar_option.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 import 'backend_status_view_model.dart';
@@ -49,7 +50,7 @@ class HomeScreen extends StatelessWidget {
           const _BackendStatusCard(),
           const SizedBox(height: 12),
 
-          // Aktif profil özeti (ProfileViewModel değişince burası da güncellenir)
+          // Kullanıcı karşılama ve aktif profil özeti
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -58,52 +59,43 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        Icons.shield_outlined,
-                        color: theme.colorScheme.primary,
+                      ProfileAvatar(
+                        avatarId: profileVm.avatarId,
+                        radius: 20,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          'Aktif Kısıtlamalarınız (${profileVm.restrictions.length})',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              profileVm.displayName.isEmpty
+                                  ? 'Merhaba'
+                                  : 'Merhaba, ${profileVm.displayName}',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Aktif Kısıtlamalarınız (${profileVm.restrictions.length})',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       TextButton(
-                        onPressed: profileVm.isAuthenticated
-                            ? onOpenProfileTab
-                            : () => Navigator.of(context).pushNamed(
-                                  AppRoutes.auth,
-                                ),
-                        child: Text(
-                          profileVm.isAuthenticated ? 'Düzenle' : 'Giriş Yap',
-                        ),
+                        onPressed: onOpenProfileTab,
+                        child: const Text('Düzenle'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  if (!profileVm.isAuthenticated)
-                    Text(
-                      'Beslenme kısıtlamalarınızı kaydetmek için giriş yapın. '
-                      'Barkod sorgulama giriş yapmadan da çalışır.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  else if (!profileVm.hasHealthConsent)
-                    Text(
-                      'Kısıtlama ekleyebilmek için Profil sekmesinden KVKK '
-                      'açık rızasını onaylayın.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  else if (profileVm.restrictions.isEmpty)
+                  const SizedBox(height: 8),
+                  if (profileVm.restrictions.isEmpty)
                     Text(
                       'Henüz kısıtlama seçilmedi. Profil sekmesinden '
-                      'alerji veya beslenme tercihlerinizi ekleyebilirsiniz.',
+                      'alerji, çölyak veya beslenme tercihlerinizi ekleyebilirsiniz.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

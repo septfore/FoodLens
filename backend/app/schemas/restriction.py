@@ -1,7 +1,7 @@
-"""Kullanıcı profili, KVKK açık rıza ve kısıtlama şemaları."""
+"""Standart beslenme kısıtlaması kataloğu ve analiz isteği kısıtlama şemaları."""
 
 from typing import Literal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, model_validator
 
 RestrictionKind = Literal["allergy", "intolerance", "medical", "preference"]
 RestrictionGroupType = Literal["allergen", "substance", "diet"]
@@ -16,6 +16,12 @@ class RestrictionCatalogItem(BaseModel):
 
 
 class UserRestrictionInput(BaseModel):
+    """Cihazdaki yerel profilden analiz anında gönderilen tek bir kısıtlama.
+
+    Kişisel sağlık verisi sunucuda saklanmaz; yalnızca analiz isteği boyunca
+    bellekte değerlendirilir.
+    """
+
     restriction_code: str | None = None
     custom_term: str | None = None
     kind: RestrictionKind
@@ -36,37 +42,3 @@ class UserRestrictionInput(BaseModel):
         self.restriction_code = code
         self.custom_term = custom
         return self
-
-
-class UserRestrictionItem(BaseModel):
-    id: str
-    restriction_code: str | None = None
-    custom_term: str | None = None
-    display_name: str
-    kind: RestrictionKind
-    warn_traces: bool = False
-
-
-class ProfileResponse(BaseModel):
-    user_id: str
-    display_name: str | None = None
-    email: str | None = None
-    health_consent_at: str | None = None
-    has_health_consent: bool
-    restrictions: list[UserRestrictionItem] = Field(default_factory=list)
-
-
-class ConsentUpdateRequest(BaseModel):
-    granted: bool
-
-
-class RestrictionsUpdateRequest(BaseModel):
-    restrictions: list[UserRestrictionInput] = Field(
-        default_factory=list,
-        max_length=50,
-    )
-
-
-class AccountDeleteResponse(BaseModel):
-    deleted: bool
-    message: str

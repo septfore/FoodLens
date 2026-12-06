@@ -1,62 +1,155 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../config/router.dart';
 import '../../core/widgets/empty_view.dart';
-import '../../core/widgets/error_view.dart';
-import '../../core/widgets/loading_view.dart';
+import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
 import '../../models/user_restriction.dart';
 import 'profile_view_model.dart';
 
-/// Kullanıcının oturum, KVKK sağlık verisi açık rızası ve 4 gruptaki kalıcı
-/// beslenme kısıtlamalarını yönettiği ekran.
+/// Kullanıcının cihazında saklanan yerel profilini ve 4 gruptaki beslenme
+/// kısıtlamalarını yönettiği ekran.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<ProfileViewModel>();
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Beslenme Profilim'),
         actions: [
-          if (vm.state == ProfileViewState.loaded && vm.hasHealthConsent)
-            IconButton(
-              tooltip: 'Kısıtlama ekle',
-              onPressed: vm.isSaving
-                  ? null
-                  : () => _showAddRestrictionSheet(context),
-              icon: const Icon(Icons.add),
-            ),
+          IconButton(
+            tooltip: 'Kısıtlama ekle',
+            onPressed: () => _showAddRestrictionSheet(context),
+            icon: const Icon(Icons.add),
+          ),
         ],
       ),
-      body: switch (vm.state) {
-        ProfileViewState.signedOut => _SignedOutProfileView(
-          onOpenAuth: () => Navigator.of(context).pushNamed(AppRoutes.auth),
-        ),
-        ProfileViewState.loading => const LoadingView(
-          message: 'Profil ve kısıtlamalar yükleniyor...',
-        ),
-        ProfileViewState.error => ErrorView(
-          message: vm.errorMessage ?? 'Profil bilgileri alınamadı.',
-          onRetry: vm.loadProfile,
-        ),
-        ProfileViewState.loaded => _LoadedProfileBody(
-          onAddRestriction: () => _showAddRestrictionSheet(context),
-        ),
-      },
-      floatingActionButton:
-          vm.state == ProfileViewState.loaded && vm.hasHealthConsent
-              ? FloatingActionButton.extended(
-                  onPressed: vm.isSaving
-                      ? null
-                      : () => _showAddRestrictionSheet(context),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Kısıtlama Ekle'),
-                )
-              : null,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        children: [
+          // 1. Profil kimlik kartı (Avatar + İsim + Düzenle)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  ProfileAvatar(avatarId: vm.avatarId, radius: 28),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          vm.displayName.isEmpty
+                              ? 'FoodWise Kullanıcısı'
+                              : vm.displayName,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.phonelink_lock_outlined,
+                              size: 14,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                'Yalnızca bu cihazda saklanır',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _showEditIdentitySheet(context, vm),
+                    child: const Text('Düzenle'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 2. Kısıtlamalar (4 ayrı grup)
+          if (vm.restrictions.isEmpty)
+            EmptyView(
+              icon: Icons.playlist_add_outlined,
+              title: 'Henüz kısıtlama eklenmedi',
+              message:
+                  'Alerji, çölyak/intolerans veya beslenme tercihlerinizi '
+                  'ekleyerek ürünleri size özel değerlendirebilirsiniz.',
+              actionLabel: 'Kısıtlama Ekle',
+              onAction: () => _showAddRestrictionSheet(context),
+            )
+          else
+            for (final kind in RestrictionKind.values) ...[
+              _RestrictionGroupSection(
+                kind: kind,
+                items: vm.byKind(kind),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+          const SizedBox(height: 12),
+
+          // 3. Gizlilik ve yerel veriyi sıfırlama
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Gizlilik ve Yerel Veri Kontrolü',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Profil adınız, avatarınız ve tüm beslenme kısıtlamalarınız '
+                    'yalnızca bu cihazda tutulur; bulutta kullanıcı hesabı '
+                    'açılmaz ve yapay zekâya kişisel bilginiz gönderilmez.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                      ),
+                      onPressed: () => _confirmResetProfile(context, vm),
+                      icon: const Icon(Icons.restart_alt, size: 18),
+                      label: const Text('Profili Sıfırla ve Yeniden Kur'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showAddRestrictionSheet(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Kısıtlama Ekle'),
+      ),
     );
   }
 
@@ -68,271 +161,33 @@ class ProfileScreen extends StatelessWidget {
       builder: (_) => const _AddRestrictionSheet(),
     );
   }
-}
 
-class _SignedOutProfileView extends StatelessWidget {
-  const _SignedOutProfileView({required this.onOpenAuth});
-
-  final VoidCallback onOpenAuth;
-
-  @override
-  Widget build(BuildContext context) {
-    return EmptyView(
-      icon: Icons.lock_person_outlined,
-      title: 'Kişisel profiliniz için giriş yapın',
-      message:
-          'Alerji, intolerans ve beslenme tercihlerinizi KVKK açık rızasıyla '
-          'güvenle saklamak için hesabınızla giriş yapın veya yeni bir test '
-          'hesabı oluşturun.',
-      actionLabel: 'Giriş Yap / Kayıt Ol',
-      onAction: onOpenAuth,
-    );
-  }
-}
-
-class _LoadedProfileBody extends StatelessWidget {
-  const _LoadedProfileBody({required this.onAddRestriction});
-
-  final VoidCallback onAddRestriction;
-
-  @override
-  Widget build(BuildContext context) {
-    final vm = context.watch<ProfileViewModel>();
-    final theme = Theme.of(context);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-      children: [
-        if (vm.isSaving) ...[
-          const LinearProgressIndicator(),
-          const SizedBox(height: 12),
-        ],
-
-        // 1. Hesap bilgi kartı
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Icon(
-                    Icons.person_outline,
-                    color: theme.colorScheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        vm.profile?.displayName ?? 'FoodWise Kullanıcısı',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (vm.userEmail != null)
-                        Text(
-                          vm.userEmail!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: vm.isSaving ? null : vm.signOut,
-                  icon: const Icon(Icons.logout, size: 18),
-                  label: const Text('Çıkış'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        if (vm.actionError != null) ...[
-          Card(
-            color: theme.colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                vm.actionError!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onErrorContainer,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-
-        // 2. KVKK Açık Rıza ekranı (rıza yoksa kısıtlama eklenemez)
-        if (!vm.hasHealthConsent) ...[
-          _KvkkConsentCard(
-            isSaving: vm.isSaving,
-            onGrant: () async {
-              final ok = await vm.setHealthConsent(granted: true);
-              if (ok && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Açık rızanız kaydedildi. Artık kısıtlama ekleyebilirsiniz.',
-                    ),
-                  ),
-                );
-              }
-            },
-          ),
-        ] else ...[
-          if (vm.restrictions.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.playlist_add_outlined,
-                      size: 36,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Henüz kısıtlama eklenmedi',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Alerji, intolerans, hastalık kaynaklı kısıtlama veya '
-                      'kişisel tercihlerinizi ekleyin.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      onPressed: vm.isSaving ? null : onAddRestriction,
-                      child: const Text('İlk Kısıtlamayı Ekle'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            for (final kind in RestrictionKind.values) ...[
-              _RestrictionGroupSection(
-                kind: kind,
-                items: vm.byKind(kind),
-              ),
-              const SizedBox(height: 12),
-            ],
-        ],
-
-        const SizedBox(height: 16),
-
-        // 3. KVKK Veri ve Hesap Hakları
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Gizlilik ve KVKK Haklarınız',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Sağlık bilgisi içeren kısıtlamalarınız yalnızca size özel '
-                  'ürün değerlendirmesi için saklanır ve yapay zekâ (Gemini) '
-                  'servisine asla gönderilmez.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (vm.hasHealthConsent)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: vm.isSaving
-                          ? null
-                          : () => _confirmRevokeConsent(context, vm),
-                      icon: const Icon(Icons.privacy_tip_outlined, size: 18),
-                      label: const Text(
-                        'Açık Rızayı Geri Çek ve Kısıtlamaları Sil',
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
-                    onPressed: vm.isSaving
-                        ? null
-                        : () => _confirmDeleteAccount(context, vm),
-                    icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                    label: const Text('Hesabımı ve Tüm Verilerimi Kalıcı Sil'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _confirmRevokeConsent(
+  Future<void> _showEditIdentitySheet(
     BuildContext context,
     ProfileViewModel vm,
   ) async {
-    final confirmed = await showDialog<bool>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Açık rızayı geri çek?'),
-        content: const Text(
-          'KVKK gereği sağlık verisi açık rızanızı geri çektiğinizde '
-          'kayıtlı tüm beslenme kısıtlamalarınız silinir.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Vazgeç'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Geri Çek'),
-          ),
-        ],
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _EditIdentitySheet(
+        initialName: vm.displayName,
+        initialAvatarId: vm.avatarId,
       ),
     );
-    if (confirmed == true) {
-      await vm.setHealthConsent(granted: false);
-    }
   }
 
-  Future<void> _confirmDeleteAccount(
+  Future<void> _confirmResetProfile(
     BuildContext context,
     ProfileViewModel vm,
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hesabı kalıcı olarak sil?'),
+        title: const Text('Profili sıfırla?'),
         content: const Text(
-          'Hesabınız, beslenme kısıtlamalarınız ve geçmiş analizleriniz '
-          'veritabanından geri alınamaz şekilde silinecektir.',
+          'Cihazdaki profil isminiz, avatarınız ve tüm kayıtlı beslenme '
+          'kısıtlamalarınız silinip kurulum ekranına dönülecektir.',
         ),
         actions: [
           TextButton(
@@ -344,82 +199,100 @@ class _LoadedProfileBody extends StatelessWidget {
               backgroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Kalıcı Sil'),
+            child: const Text('Sıfırla'),
           ),
         ],
       ),
     );
     if (confirmed == true) {
-      final ok = await vm.deleteAccount();
-      if (ok && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Hesabınız ve tüm verileriniz kalıcı olarak silindi.'),
-          ),
-        );
-      }
+      await vm.resetProfile();
     }
   }
 }
 
-class _KvkkConsentCard extends StatelessWidget {
-  const _KvkkConsentCard({
-    required this.isSaving,
-    required this.onGrant,
+class _EditIdentitySheet extends StatefulWidget {
+  const _EditIdentitySheet({
+    required this.initialName,
+    required this.initialAvatarId,
   });
 
-  final bool isSaving;
-  final VoidCallback onGrant;
+  final String initialName;
+  final String initialAvatarId;
+
+  @override
+  State<_EditIdentitySheet> createState() => _EditIdentitySheetState();
+}
+
+class _EditIdentitySheetState extends State<_EditIdentitySheet> {
+  late final TextEditingController _nameController;
+  late String _selectedAvatarId;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+    _selectedAvatarId = widget.initialAvatarId;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + bottomInset),
+      child: SingleChildScrollView(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.verified_user_outlined,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'KVKK Aydınlatma ve Sağlık Verisi Açık Rızası',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
             Text(
-              '• Alerji, intolerans ve çölyak gibi beslenme kısıtlamaları '
-              'KVKK kapsamında özel nitelikli kişisel veri sayılır.\n'
-              '• Yalnızca seçtiğiniz kısıtlama kodları saklanır; hastalık adı, '
-              'ilaç veya gereksiz sağlık bilgisi istenmez.\n'
-              '• Kısıtlama bilgileriniz Gemini yapay zekâ servisine asla '
-              'gönderilmez.\n'
-              '• Açık rızanızı istediğiniz zaman geri çekebilir veya hesabınızı '
-              'kalıcı olarak silebilirsiniz.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.45,
+              'Profil Bilgilerini Düzenle',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Profil İsmi'),
+            ),
             const SizedBox(height: 14),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final avatar in AvatarOption.presets)
+                  GestureDetector(
+                    onTap: () => setState(() => _selectedAvatarId = avatar.id),
+                    child: ProfileAvatar(
+                      avatarId: avatar.id,
+                      radius: 24,
+                      selected: _selectedAvatarId == avatar.id,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: isSaving ? null : onGrant,
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Okudum, Açık Rıza Veriyorum'),
+              child: FilledButton(
+                onPressed: () async {
+                  if (_nameController.text.trim().isEmpty) return;
+                  final navigator = Navigator.of(context);
+                  await context.read<ProfileViewModel>().updateIdentity(
+                    displayName: _nameController.text,
+                    avatarId: _selectedAvatarId,
+                  );
+                  navigator.pop();
+                },
+                child: const Text('Kaydet'),
               ),
             ),
           ],
@@ -518,9 +391,7 @@ class _RestrictionGroupSection extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'İz uyarısını aç/kapat',
-                        onPressed: vm.isSaving
-                            ? null
-                            : () => vm.toggleWarnTraces(item.id),
+                        onPressed: () => vm.toggleWarnTraces(item.id),
                         icon: Icon(
                           item.warnTraces
                               ? Icons.notifications_active_outlined
@@ -530,9 +401,7 @@ class _RestrictionGroupSection extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'Kaldır',
-                        onPressed: vm.isSaving
-                            ? null
-                            : () => vm.removeRestriction(item.id),
+                        onPressed: () => vm.removeRestriction(item.id),
                         icon: const Icon(Icons.delete_outline, size: 20),
                       ),
                     ],
@@ -606,21 +475,17 @@ class _AddRestrictionSheetState extends State<_AddRestrictionSheet> {
                     ActionChip(
                       avatar: const Icon(Icons.add, size: 18),
                       label: Text(option.nameTr),
-                      onPressed: vm.isSaving
-                          ? null
-                          : () async {
-                              final navigator = Navigator.of(context);
-                              final ok = await vm.addFromCatalog(
-                                option: option,
-                                kind: option.defaultKind,
-                                warnTraces:
-                                    option.defaultKind ==
-                                        RestrictionKind.allergy ||
-                                    option.defaultKind ==
-                                        RestrictionKind.medical,
-                              );
-                              if (ok) navigator.pop();
-                            },
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        await vm.addFromCatalog(
+                          option: option,
+                          kind: option.defaultKind,
+                          warnTraces:
+                              option.defaultKind == RestrictionKind.allergy ||
+                              option.defaultKind == RestrictionKind.medical,
+                        );
+                        navigator.pop();
+                      },
                     ),
                 ],
               ),
@@ -635,7 +500,7 @@ class _AddRestrictionSheetState extends State<_AddRestrictionSheet> {
             TextField(
               controller: _customController,
               decoration: const InputDecoration(
-                labelText: 'Kaçınmak istediğiniz içerik (ör. tarçın, soya)',
+                labelText: 'Kaçınmak istediğiniz içerik (ör. tarçın, kivi)',
               ),
             ),
             const SizedBox(height: 12),
@@ -662,18 +527,16 @@ class _AddRestrictionSheetState extends State<_AddRestrictionSheet> {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: vm.isSaving
-                    ? null
-                    : () async {
-                        if (_customController.text.trim().isEmpty) return;
-                        final navigator = Navigator.of(context);
-                        final ok = await vm.addCustomTerm(
-                          term: _customController.text,
-                          kind: _selectedKind,
-                          warnTraces: _warnTraces,
-                        );
-                        if (ok) navigator.pop();
-                      },
+                onPressed: () async {
+                  if (_customController.text.trim().isEmpty) return;
+                  final navigator = Navigator.of(context);
+                  await vm.addCustomTerm(
+                    term: _customController.text,
+                    kind: _selectedKind,
+                    warnTraces: _warnTraces,
+                  );
+                  navigator.pop();
+                },
                 child: const Text('Özel Kısıtlamayı Ekle'),
               ),
             ),

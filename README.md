@@ -10,13 +10,13 @@ Mobil Programlama dersi dönem projesi.
 ## Mimari (özet)
 
 ```
-Flutter (ML Kit: barkod + OCR cihazda)
-   │  HTTPS + JWT (yalnızca barkod / metin)
+Flutter (ML Kit: barkod + OCR + yerel profil cihazda)
+   │  HTTPS (yalnızca barkod / metin / anlık kısıtlama kodları)
    ▼
 FastAPI backend ──► Open Food Facts API (önbellekli)
    │           └──► Gemini API (yalnızca etiket metni, isteğe bağlı)
    ▼
-Supabase (Auth + PostgreSQL, RLS açık)
+Supabase PostgreSQL (ortak ürün, besin ve kural tabloları, RLS açık)
 ```
 
 Ayrıntılı tasarım: [docs/teknik_analiz.md](docs/teknik_analiz.md)
@@ -55,6 +55,8 @@ ile lisanslanmıştır. Ürün görselleri CC BY-SA lisanslıdır.
 
 ## Kişisel veri
 
-Ders projesi kapsamında yalnızca **test/sahte verilerle** çalışılır. Sağlık
-bilgisi içeren profil verileri açık rıza alınarak, en az veri ilkesiyle saklanır
-ve kullanıcı tarafından tamamen silinebilir.
+Gizlilik öncelikli (privacy-by-design) yaklaşım gereği kullanıcının profili
+(isim, avatar, alerjenler, hastalık kısıtlamaları) **yalnızca kendi cihazında**
+yerel olarak saklanır; bulutta kullanıcı hesabı açılmaz ve kişisel sağlık
+bilgisi veritabanında tutulmaz. Kullanıcı dilediği zaman profilini sıfırlayarak
+tüm yerel verilerini silebilir.

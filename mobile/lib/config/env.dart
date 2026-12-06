@@ -1,11 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-/// Ortam ayarlarını derleme parametrelerinden (`--dart-define` veya
-/// `--dart-define-from-file=dart_defines.json`) okur.
+/// Ortam ayarlarını derleme parametrelerinden (`--dart-define`) okur.
 ///
 /// Gizli API anahtarları (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` vb.) asla
-/// mobil uygulamaya konmaz. Burada yalnızca genel (public) istemci bilgileri
-/// bulunur.
+/// mobil uygulamaya konmaz; yalnızca backend `.env` dosyasında kalır.
 class AppEnv {
   AppEnv._();
 
@@ -13,23 +11,10 @@ class AppEnv {
     'API_BASE_URL',
   );
 
-  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-
-  static const String _publishableKey = String.fromEnvironment(
-    'SUPABASE_PUBLISHABLE_KEY',
-  );
-
-  static const String _legacyAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-  );
-
-  static String get supabasePublishableKey =>
-      _publishableKey.isNotEmpty ? _publishableKey : _legacyAnonKey;
-
-  static bool get isSupabaseConfigured =>
-      supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
-
-  /// Çalışılan platforma göre uygun yerel backend adresini seçer.
+  /// Çalışılan platforma göre uygun yerel backend adresini seçer:
+  /// - `--dart-define=API_BASE_URL=...` verildiyse her zaman o adres kullanılır.
+  /// - Web (Chrome/Edge) veya masaüstünde: `http://127.0.0.1:8000`
+  /// - Android emülatöründe: `http://10.0.2.2:8000`
   static String get apiBaseUrl => resolveApiBaseUrl(
     overrideUrl: _definedApiBaseUrl,
     isWeb: kIsWeb,
