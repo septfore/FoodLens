@@ -1,0 +1,61 @@
+# =========================================================
+# FoodWise - kök .gitignore
+# Alt projeler (mobile/, backend/) kendi .gitignore dosyalarına
+# da sahip olacak. Bu dosya depo genelindeki kuralları içerir.
+# =========================================================
+
+# ---------- GİZLİ BİLGİLER (asla Git'e gönderilmez) ----------
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+key.properties
+secrets.json
+service-account*.json
+mobile/dart_defines*.json
+!mobile/dart_defines.example.json
+
+# ---------- Flutter / Dart ----------
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+*.g.dart.tmp
+
+# ---------- Android ----------
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+*.apk
+*.aab
+
+# ---------- Python / FastAPI ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# ---------- Supabase CLI (yerel geçici dosyalar) ----------
+supabase/.branches/
+supabase/.temp/
+
+# ---------- IDE / işletim sistemi ----------
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,14 @@
+# Satır sonlarını Git otomatik yönetsin (Windows CRLF / Linux LF farkı sorun çıkarmasın)
+* text=auto
+
+# Windows betikleri CRLF, kabuk betikleri LF kalsın
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+
+# İkili dosyalar
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.jar binary
