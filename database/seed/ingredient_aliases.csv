@@ -1,0 +1,416 @@
+canonical_key,alias,lang
+wheat_flour,buğday unu,tr
+wheat_flour,tam buğday unu,tr
+wheat_flour,beyaz buğday unu,tr
+wheat_flour,wheat flour,en
+wheat_flour,whole wheat flour,en
+wheat_flour,enriched wheat flour,en
+wheat,buğday,tr
+wheat,durum buğdayı,tr
+wheat,wheat,en
+wheat_starch,buğday nişastası,tr
+wheat_starch,wheat starch,en
+semolina,irmik,tr
+semolina,buğday irmiği,tr
+semolina,semolina,en
+bulgur,bulgur,tr
+couscous,kuskus,tr
+couscous,couscous,en
+barley,arpa,tr
+barley,arpa unu,tr
+barley,barley,en
+barley_malt,arpa maltı,tr
+barley_malt,arpa maltı ekstraktı,tr
+barley_malt,malt özütü,tr
+barley_malt,malt ekstraktı,tr
+barley_malt,malt unu,tr
+barley_malt,barley malt,en
+barley_malt,barley malt extract,en
+barley_malt,malt extract,en
+rye,çavdar,tr
+rye,çavdar unu,tr
+rye,rye,en
+rye,rye flour,en
+spelt,siyez,tr
+spelt,siyez unu,tr
+spelt,kılçıksız buğday,tr
+spelt,spelt,en
+gluten,glüten,tr
+gluten,gluten,en
+gluten,buğday glüteni,tr
+gluten,wheat gluten,en
+oats,yulaf,tr
+oats,yulaf ezmesi,tr
+oats,yulaf unu,tr
+oats,yulaf kepeği,tr
+oats,oats,en
+oats,rolled oats,en
+oats,oat flour,en
+gluten_free_oats,glütensiz yulaf,tr
+gluten_free_oats,glutensiz yulaf,tr
+gluten_free_oats,glütensiz yulaf ezmesi,tr
+gluten_free_oats,gluten free oats,en
+gluten_free_oats,gluten-free oats,en
+lactose_free_milk,laktozsuz süt,tr
+lactose_free_milk,laktozsuz pastörize inek sütü,tr
+lactose_free_milk,laktozsuz inek sütü,tr
+lactose_free_milk,lactose free milk,en
+lactose_free_milk,lactose-free milk,en
+coconut_milk,hindistan cevizi sütü,tr
+coconut_milk,coconut milk,en
+almond_milk,badem sütü,tr
+almond_milk,almond milk,en
+soy_milk,soya sütü,tr
+soy_milk,soy milk,en
+soy_milk,soya milk,en
+oat_milk,yulaf sütü,tr
+oat_milk,oat milk,en
+rice_milk,pirinç sütü,tr
+rice_milk,rice milk,en
+cocoa_butter,kakao yağı,tr
+cocoa_butter,cocoa butter,en
+shea_butter,shea yağı,tr
+shea_butter,karite yağı,tr
+shea_butter,shea butter,en
+milk,süt,tr
+milk,inek sütü,tr
+milk,pastörize inek sütü,tr
+milk,tam yağlı süt,tr
+milk,yarım yağlı süt,tr
+milk,yağsız süt,tr
+milk,süt yağı,tr
+milk,milk,en
+milk,whole milk,en
+milk,skimmed milk,en
+milk,cow milk,en
+milk_powder,süt tozu,tr
+milk_powder,yağsız süt tozu,tr
+milk_powder,tam yağlı süt tozu,tr
+milk_powder,skimmed milk powder,en
+milk_powder,milk powder,en
+milk_powder,whole milk powder,en
+milk_powder,nonfat dry milk,en
+whey_powder,peynir altı suyu tozu,tr
+whey_powder,peyniraltı suyu tozu,tr
+whey_powder,peynir altı suyu,tr
+whey_powder,whey powder,en
+whey_powder,whey,en
+whey_powder,sweet whey powder,en
+casein,kazein,tr
+casein,kazeinat,tr
+casein,sodyum kazeinat,tr
+casein,süt proteini,tr
+casein,casein,en
+casein,sodium caseinate,en
+casein,milk protein,en
+butter,tereyağı,tr
+butter,sadeyağ,tr
+butter,süt yağı (tereyağı),tr
+butter,butter,en
+butter,butterfat,en
+cream,krema,tr
+cream,süt kreması,tr
+cream,cream,en
+yogurt,yoğurt,tr
+yogurt,yogurt,en
+yogurt,yoghurt,en
+cheese,peynir,tr
+cheese,kaşar peyniri,tr
+cheese,beyaz peynir,tr
+cheese,lor peyniri,tr
+cheese,cheese,en
+lactose,laktoz,tr
+lactose,lactose,en
+egg,yumurta,tr
+egg,yumurta akı,tr
+egg,yumurta sarısı,tr
+egg,yumurta tozu,tr
+egg,pastörize yumurta,tr
+egg,albümin,tr
+egg,egg,en
+egg,eggs,en
+egg,egg white,en
+egg,egg yolk,en
+egg,egg powder,en
+hazelnut,fındık,tr
+hazelnut,fındık püresi,tr
+hazelnut,kavrulmuş fındık,tr
+hazelnut,hazelnut,en
+hazelnut,hazelnuts,en
+almond,badem,tr
+almond,badem unu,tr
+almond,almond,en
+almond,almonds,en
+walnut,ceviz,tr
+walnut,walnut,en
+walnut,walnuts,en
+pistachio,antep fıstığı,tr
+pistachio,şam fıstığı,tr
+pistachio,pistachio,en
+pistachio,pistachios,en
+cashew,kaju,tr
+cashew,kaju fıstığı,tr
+cashew,cashew,en
+cashew,cashews,en
+pecan,pekan cevizi,tr
+pecan,pecan,en
+tree_nuts,sert kabuklu yemişler,tr
+tree_nuts,sert kabuklu meyveler,tr
+tree_nuts,tree nuts,en
+tree_nuts,nuts,en
+peanut,yer fıstığı,tr
+peanut,yerfıstığı,tr
+peanut,fıstık ezmesi,tr
+peanut,peanut,en
+peanut,peanuts,en
+peanut,peanut butter,en
+soy_lecithin,soya lesitini,tr
+soy_lecithin,emülgatör (soya lesitini),tr
+soy_lecithin,soy lecithin,en
+soy_lecithin,soya lecithin,en
+soy_lecithin,lecithins (soya),en
+soy_lecithin,lecithins (soy),en
+sunflower_lecithin,ayçiçek lesitini,tr
+sunflower_lecithin,ayçiçeği lesitini,tr
+sunflower_lecithin,sunflower lecithin,en
+lecithin_unspecified,lesitin,tr
+lecithin_unspecified,lesitinler,tr
+lecithin_unspecified,lecithin,en
+lecithin_unspecified,lecithins,en
+soy,soya,tr
+soy,soya fasulyesi,tr
+soy,soya proteini,tr
+soy,soya unu,tr
+soy,soya sosu,tr
+soy,tofu,tr
+soy,soy,en
+soy,soya,en
+soy,soybeans,en
+soy,soy protein,en
+sesame,susam,tr
+sesame,susam tohumu,tr
+sesame,sesame,en
+sesame,sesame seeds,en
+tahini,tahin,tr
+tahini,tahini,en
+fish,balık,tr
+fish,ton balığı,tr
+fish,somon,tr
+fish,hamsi,tr
+fish,balık yağı,tr
+fish,fish,en
+fish,tuna,en
+fish,salmon,en
+fish,anchovy,en
+crustaceans,karides,tr
+crustaceans,yengeç,tr
+crustaceans,ıstakoz,tr
+crustaceans,kabuklular,tr
+crustaceans,shrimp,en
+crustaceans,prawns,en
+crustaceans,crab,en
+crustaceans,crustaceans,en
+molluscs,midye,tr
+molluscs,kalamar,tr
+molluscs,ahtapot,tr
+molluscs,yumuşakçalar,tr
+molluscs,mussels,en
+molluscs,squid,en
+molluscs,molluscs,en
+celery,kereviz,tr
+celery,kereviz tozu,tr
+celery,celery,en
+mustard,hardal,tr
+mustard,hardal tohumu,tr
+mustard,mustard,en
+mustard,mustard seeds,en
+lupin,acı bakla,tr
+lupin,lupin,tr
+lupin,lupin,en
+lupin,lupine,en
+sulphites,kükürt dioksit,tr
+sulphites,sülfit,tr
+sulphites,sülfitler,tr
+sulphites,sodyum metabisülfit,tr
+sulphites,potasyum metabisülfit,tr
+sulphites,sulphur dioxide,en
+sulphites,sulfur dioxide,en
+sulphites,sulphites,en
+sulphites,sulfites,en
+palm_oil,palm yağı,tr
+palm_oil,palmiye yağı,tr
+palm_oil,bitkisel yağ (palm),tr
+palm_oil,palm,tr
+palm_oil,palm oil,en
+palm_oil,palm fat,en
+vegetable_oil_unspecified,bitkisel yağ,tr
+vegetable_oil_unspecified,bitkisel yağlar,tr
+vegetable_oil_unspecified,vegetable oil,en
+vegetable_oil_unspecified,vegetable oils,en
+vegetable_oil_unspecified,vegetable fat,en
+sunflower_oil,ayçiçek yağı,tr
+sunflower_oil,ayçiçeği yağı,tr
+sunflower_oil,sunflower oil,en
+olive_oil,zeytinyağı,tr
+olive_oil,sızma zeytinyağı,tr
+olive_oil,olive oil,en
+canola_oil,kanola yağı,tr
+canola_oil,kolza yağı,tr
+canola_oil,canola oil,en
+canola_oil,rapeseed oil,en
+coconut_oil,hindistan cevizi yağı,tr
+coconut_oil,coconut oil,en
+honey,bal,tr
+honey,çiçek balı,tr
+honey,honey,en
+gelatin,jelatin,tr
+gelatin,sığır jelatini,tr
+gelatin,gelatin,en
+gelatin,gelatine,en
+carmine,karmin,tr
+carmine,koşinil,tr
+carmine,carmine,en
+carmine,cochineal,en
+beeswax,balmumu,tr
+beeswax,beeswax,en
+meat_poultry,dana eti,tr
+meat_poultry,sığır eti,tr
+meat_poultry,tavuk eti,tr
+meat_poultry,et suyu,tr
+meat_poultry,tavuk suyu,tr
+meat_poultry,beef,en
+meat_poultry,chicken,en
+meat_poultry,pork,en
+mono_diglycerides,yağ asitlerinin mono ve digliseritleri,tr
+mono_diglycerides,mono ve digliseritler,tr
+mono_diglycerides,mono- and diglycerides of fatty acids,en
+water,su,tr
+water,içme suyu,tr
+water,karbonatlı su,tr
+water,water,en
+water,carbonated water,en
+sugar,şeker,tr
+sugar,pancar şekeri,tr
+sugar,esmer şeker,tr
+sugar,pudra şekeri,tr
+sugar,sugar,en
+sugar,cane sugar,en
+glucose_fructose_syrup,glikoz şurubu,tr
+glucose_fructose_syrup,glikoz-fruktoz şurubu,tr
+glucose_fructose_syrup,fruktoz şurubu,tr
+glucose_fructose_syrup,invert şeker şurubu,tr
+glucose_fructose_syrup,glucose syrup,en
+glucose_fructose_syrup,glucose-fructose syrup,en
+glucose_fructose_syrup,high fructose corn syrup,en
+salt,tuz,tr
+salt,deniz tuzu,tr
+salt,sofra tuzu,tr
+salt,salt,en
+salt,sea salt,en
+rice,pirinç,tr
+rice,tam pirinç,tr
+rice,rice,en
+rice,brown rice,en
+rice_flour,pirinç unu,tr
+rice_flour,rice flour,en
+corn_starch,mısır nişastası,tr
+corn_starch,corn starch,en
+corn_starch,cornstarch,en
+potato_starch,patates nişastası,tr
+potato_starch,potato starch,en
+cocoa,kakao,tr
+cocoa,kakao tozu,tr
+cocoa,yağı azaltılmış kakao,tr
+cocoa,yağı azaltılmış kakao tozu,tr
+cocoa,kakao kitlesi,tr
+cocoa,cocoa,en
+cocoa,fat-reduced cocoa,en
+cocoa,fat-reduced cocoa powder,en
+cocoa,cocoa powder,en
+cocoa,cocoa mass,en
+coffee,kahve,tr
+coffee,çözünebilir kahve,tr
+coffee,coffee,en
+coffee,caffeine,en
+coffee,kafein,tr
+yeast,maya,tr
+yeast,ekmek mayası,tr
+yeast,yeast,en
+kefir_culture,kefir mayası,tr
+kefir_culture,yoğurt kültürü,tr
+kefir_culture,yoğurt mayası,tr
+carbon_dioxide,karbondioksit,tr
+carbon_dioxide,carbon dioxide,en
+citric_acid,sitrik asit,tr
+citric_acid,citric acid,en
+phosphoric_acid,fosforik asit,tr
+phosphoric_acid,phosphoric acid,en
+caramel_color,karamel,tr
+caramel_color,karamel renklendirici,tr
+caramel_color,amonyum sülfit karamel,tr
+caramel_color,caramel colour,en
+caramel_color,caramel color,en
+ascorbic_acid,askorbik asit,tr
+ascorbic_acid,c vitamini,tr
+ascorbic_acid,ascorbic acid,en
+potassium_sorbate,potasyum sorbat,tr
+potassium_sorbate,potassium sorbate,en
+sodium_benzoate,sodyum benzoat,tr
+sodium_benzoate,sodium benzoate,en
+sodium_bicarbonate,sodyum bikarbonat,tr
+sodium_bicarbonate,sodyum hidrojen karbonat,tr
+sodium_bicarbonate,kabartma tozu,tr
+sodium_bicarbonate,sodium bicarbonate,en
+sodium_bicarbonate,baking soda,en
+ammonium_bicarbonate,amonyum bikarbonat,tr
+ammonium_bicarbonate,amonyum hidrojen karbonat,tr
+ammonium_bicarbonate,ammonium bicarbonate,en
+disodium_diphosphate,sodyum asit pirofosfat,tr
+disodium_diphosphate,disodyum difosfat,tr
+disodium_diphosphate,disodium diphosphate,en
+pectin,pektin,tr
+pectin,pectin,en
+guar_gum,guar gam,tr
+guar_gum,guar gum,en
+xanthan_gum,ksantan gam,tr
+xanthan_gum,xanthan gum,en
+carrageenan,karragenan,tr
+carrageenan,carrageenan,en
+pgpr,poligliserol polirisinoleat,tr
+pgpr,pgpr,tr
+pgpr,pgpr,en
+msg,monosodyum glutamat,tr
+msg,msg,tr
+msg,monosodium glutamate,en
+aspartame,aspartam,tr
+aspartame,aspartame,en
+acesulfame_k,asesülfam k,tr
+acesulfame_k,acesulfame k,en
+sucralose,sukraloz,tr
+sucralose,sucralose,en
+vanillin,vanilin,tr
+vanillin,vanilya,tr
+vanillin,vanilya aroması,tr
+vanillin,vanillin,en
+vanillin,vanilla,en
+cinnamon,tarçın,tr
+cinnamon,cinnamon,en
+date_paste,hurma,tr
+date_paste,hurma ezmesi,tr
+date_paste,dates,en
+fruit_berry,çilek,tr
+fruit_berry,çilek püresi,tr
+fruit_berry,elma,tr
+fruit_berry,muz,tr
+fruit_berry,vişne,tr
+fruit_berry,strawberry,en
+fruit_berry,apple,en
+natural_flavoring,aroma verici,tr
+natural_flavoring,aroma vericiler,tr
+natural_flavoring,doğal aroma verici,tr
+natural_flavoring,doğal aroma vericiler,tr
+natural_flavoring,aroma,tr
+natural_flavoring,flavouring,en
+natural_flavoring,flavoring,en
+natural_flavoring,natural flavourings,en
+natural_flavoring,natural flavorings,en

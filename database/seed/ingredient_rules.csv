@@ -1,0 +1,84 @@
+canonical_key,restriction_code,relation,note_tr,source_ref
+wheat_flour,gluten,contains,Buğday unu glüten içerir.,TGK_Etiketleme_Ek1
+wheat,gluten,contains,Buğday glüten içerir.,TGK_Etiketleme_Ek1
+wheat_starch,gluten,contains,Buğday nişastası glüten içerebilir.,TGK_Etiketleme_Ek1
+semolina,gluten,contains,İrmik buğday kaynaklıdır ve glüten içerir.,TGK_Etiketleme_Ek1
+bulgur,gluten,contains,Bulgur buğday kaynaklıdır ve glüten içerir.,TGK_Etiketleme_Ek1
+couscous,gluten,contains,Kuskus buğday kaynaklıdır ve glüten içerir.,TGK_Etiketleme_Ek1
+barley,gluten,contains,Arpa glüten içerir.,TGK_Etiketleme_Ek1
+barley_malt,gluten,contains,Arpa maltı glüten içerir.,TGK_Etiketleme_Ek1
+rye,gluten,contains,Çavdar glüten içerir.,TGK_Etiketleme_Ek1
+spelt,gluten,contains,Siyez/spelt buğdayı glüten içerir.,TGK_Etiketleme_Ek1
+gluten,gluten,contains,Doğrudan glüten bileşeni.,TGK_Etiketleme_Ek1
+oats,gluten,possible,Sertifikalı glütensiz belirtilmemiş yulaf glüten çapraz bulaşması taşıyabilir.,TGK_Etiketleme_Ek1
+oat_milk,gluten,possible,Sertifikalı glütensiz belirtilmemiş yulaf içeceği glüten izi taşıyabilir.,Curated_Dict
+milk,milk,contains,Hayvansal süt içerir.,TGK_Etiketleme_Ek1
+milk,lactose,contains,Süt doğal olarak laktoz içerir.,TGK_Etiketleme_Ek1
+milk,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+lactose_free_milk,milk,contains,Laktozsuz süt hayvansal süt proteini içerir (süt alerjisi için alerjendir).,TGK_Etiketleme_Ek1
+lactose_free_milk,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+milk_powder,milk,contains,Süt tozu süt proteini içerir.,TGK_Etiketleme_Ek1
+milk_powder,lactose,contains,Süt tozu laktoz içerir.,TGK_Etiketleme_Ek1
+milk_powder,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+whey_powder,milk,contains,Peynir altı suyu tozu süt kaynaklıdır.,TGK_Etiketleme_Ek1
+whey_powder,lactose,contains,Peynir altı suyu tozu yüksek oranda laktoz içerir.,TGK_Etiketleme_Ek1
+whey_powder,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+casein,milk,contains,Kazein süt proteinidir.,TGK_Etiketleme_Ek1
+casein,vegan,contains,Hayvansal süt proteini vegan beslenmeye uygun değildir.,Curated_Dict
+butter,milk,contains,Tereyağı süt ürünüdür.,TGK_Etiketleme_Ek1
+butter,lactose,possible,Tereyağı eser miktarda laktoz içerebilir.,Curated_Dict
+butter,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+cream,milk,contains,Krema süt ürünüdür.,TGK_Etiketleme_Ek1
+cream,lactose,contains,Krema laktoz içerir.,TGK_Etiketleme_Ek1
+cream,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+yogurt,milk,contains,Yoğurt süt ürünüdür.,TGK_Etiketleme_Ek1
+yogurt,lactose,contains,Yoğurt laktoz içerir.,TGK_Etiketleme_Ek1
+yogurt,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+cheese,milk,contains,Peynir süt ürünüdür.,TGK_Etiketleme_Ek1
+cheese,lactose,possible,Peynir türüne bağlı olarak laktoz içerebilir.,Curated_Dict
+cheese,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+lactose,milk,contains,Laktoz süt şekeridir.,TGK_Etiketleme_Ek1
+lactose,lactose,contains,Doğrudan laktoz bileşeni.,TGK_Etiketleme_Ek1
+lactose,vegan,contains,Süt kaynaklı bileşen vegan beslenmeye uygun değildir.,Curated_Dict
+egg,egg,contains,Yumurta içerir.,TGK_Etiketleme_Ek1
+egg,vegan,contains,Hayvansal ürün vegan beslenmeye uygun değildir.,Curated_Dict
+hazelnut,nuts,contains,Fındık sert kabuklu yemiş grubundadır.,TGK_Etiketleme_Ek1
+almond,nuts,contains,Badem sert kabuklu yemiş grubundadır.,TGK_Etiketleme_Ek1
+almond_milk,nuts,contains,Badem sütü badem (sert kabuklu yemiş) içerir.,TGK_Etiketleme_Ek1
+walnut,nuts,contains,Ceviz sert kabuklu yemiş grubundadır.,TGK_Etiketleme_Ek1
+pistachio,nuts,contains,Antep fıstığı sert kabuklu yemiş grubundadır.,TGK_Etiketleme_Ek1
+cashew,nuts,contains,Kaju sert kabuklu yemiş grubundadır.,TGK_Etiketleme_Ek1
+pecan,nuts,contains,Pekan cevizi sert kabuklu yemiş grubundadır.,TGK_Etiketleme_Ek1
+tree_nuts,nuts,contains,Sert kabuklu yemiş içerir.,TGK_Etiketleme_Ek1
+peanut,peanut,contains,Yer fıstığı içerir.,TGK_Etiketleme_Ek1
+soy,soy,contains,Soya içerir.,TGK_Etiketleme_Ek1
+soy_milk,soy,contains,Soya sütü soya içerir.,TGK_Etiketleme_Ek1
+soy_lecithin,soy,contains,Soya lesitini soya kaynaklıdır.,TGK_Etiketleme_Ek1
+lecithin_unspecified,soy,possible,Lesitinin kaynağı belirtilmemiş; soya kaynaklı olabilir.,Curated_Dict
+sesame,sesame,contains,Susam içerir.,TGK_Etiketleme_Ek1
+tahini,sesame,contains,Tahin susamdan üretilir.,TGK_Etiketleme_Ek1
+fish,fish,contains,Balık içerir.,TGK_Etiketleme_Ek1
+fish,vegan,contains,Hayvansal ürün vegan beslenmeye uygun değildir.,Curated_Dict
+fish,vegetarian,contains,Balık vejetaryen beslenmeye uygun değildir.,Curated_Dict
+crustaceans,crustaceans,contains,Kabuklu deniz ürünü içerir.,TGK_Etiketleme_Ek1
+crustaceans,vegan,contains,Hayvansal ürün vegan beslenmeye uygun değildir.,Curated_Dict
+crustaceans,vegetarian,contains,Kabuklu deniz ürünü vejetaryen beslenmeye uygun değildir.,Curated_Dict
+molluscs,molluscs,contains,Yumuşakça deniz ürünü içerir.,TGK_Etiketleme_Ek1
+molluscs,vegan,contains,Hayvansal ürün vegan beslenmeye uygun değildir.,Curated_Dict
+molluscs,vegetarian,contains,Yumuşakça deniz ürünü vejetaryen beslenmeye uygun değildir.,Curated_Dict
+celery,celery,contains,Kereviz içerir.,TGK_Etiketleme_Ek1
+mustard,mustard,contains,Hardal içerir.,TGK_Etiketleme_Ek1
+lupin,lupin,contains,Acı bakla (lupin) içerir.,TGK_Etiketleme_Ek1
+sulphites,sulphites,contains,Kükürt dioksit / sülfit içerir.,TGK_Etiketleme_Ek1
+palm_oil,palm_oil,contains,Palm yağı içerir.,Curated_Dict
+vegetable_oil_unspecified,palm_oil,possible,Bitkisel yağın türü belirtilmemiş; palm yağı içerebilir.,Curated_Dict
+honey,vegan,contains,Bal arı kaynaklıdır; vegan beslenmeye uygun değildir.,Curated_Dict
+beeswax,vegan,contains,Balmumu arı kaynaklıdır; vegan beslenmeye uygun değildir.,Curated_Dict
+gelatin,vegan,contains,Jelatin hayvansal kaynaklıdır; vegan beslenmeye uygun değildir.,Curated_Dict
+gelatin,vegetarian,contains,Jelatin hayvansal kaynaklıdır; vejetaryen beslenmeye uygun değildir.,Curated_Dict
+carmine,vegan,contains,Karmin (E120) hayvansal kaynaklıdır; vegan beslenmeye uygun değildir.,Curated_Dict
+carmine,vegetarian,contains,Karmin (E120) hayvansal kaynaklıdır; vejetaryen beslenmeye uygun değildir.,Curated_Dict
+meat_poultry,vegan,contains,Hayvansal et ürünü vegan beslenmeye uygun değildir.,Curated_Dict
+meat_poultry,vegetarian,contains,Hayvansal et ürünü vejetaryen beslenmeye uygun değildir.,Curated_Dict
+mono_diglycerides,vegan,possible,E471 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+mono_diglycerides,vegetarian,possible,E471 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict

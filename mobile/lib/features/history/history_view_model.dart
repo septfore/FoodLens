@@ -30,6 +30,14 @@ class HistoryViewModel extends ChangeNotifier {
     return null;
   }
 
+  /// Yeni tamamlanan canlı analizi geçmiş listesinin en üstüne ekler.
+  void addAnalysis(AnalysisResult result) {
+    _items = [result, ..._items.where((item) => item.id != result.id)];
+    _state = HistoryViewState.loaded;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   void removeById(String id) {
     _items.removeWhere((item) => item.id == id);
     notifyListeners();

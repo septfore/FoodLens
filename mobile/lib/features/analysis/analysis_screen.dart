@@ -272,7 +272,16 @@ class AnalysisScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 9. Atıf ve tıbbi uyarı
+          // 9. Atıf, kural sürümü ve tıbbi uyarı
+          if (analysis.rulesVersion != null) ...[
+            Text(
+              'Deterministik kural motoru · Sözlük sürümü: ${analysis.rulesVersion}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           if (analysis.source.attribution != null) ...[
             Text(
               '${analysis.source.attribution}'

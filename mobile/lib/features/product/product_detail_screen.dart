@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../config/router.dart';
+import '../../core/api_exception.dart';
 import '../../core/widgets/data_quality_badge.dart';
 import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/source_chip.dart';
 import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
 import '../../models/product.dart';
+import '../../repositories/analysis_repository.dart';
+import '../history/history_view_model.dart';
 import '../label_input/label_input_screen.dart';
+import '../profile/profile_view_model.dart';
 
-/// Backend / Open Food Facts üzerinden gelen canlı ürün verisini gösterir.
-///
-/// Kişiselleştirilmiş kural motoru Aşama 5'te eklenecek; bu ekranda
-/// ürünün veri kaynağı, doğrulama durumu, iki boyutlu veri yeterliliği,
-/// içerik listesi, beyan edilen alerjenler ve birim ayrımı korunmuş besin
-/// değerleri şeffaf biçimde sunulur.
-class ProductDetailScreen extends StatelessWidget {
+/// Backend / Open Food Facts üzerinden gelen canlı ürün verisini gösterir ve
+/// kullanıcının yerel profiline göre deterministik analizi başlatır.
+class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
     super.key,
     required this.product,
@@ -24,9 +25,55 @@ class ProductDetailScreen extends StatelessWidget {
   final Product product;
 
   @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  bool _isAnalyzing = false;
+
+  Future<void> _analyzeForMyProfile() async {
+    setState(() => _isAnalyzing = true);
+    try {
+      final restrictions = context.read<ProfileViewModel>().restrictions;
+      final repo = context.read<AnalysisRepository>();
+      final result = await repo.analyzeBarcode(
+        barcode: widget.product.barcode,
+        restrictions: restrictions,
+      );
+      if (!mounted) return;
+      context.read<HistoryViewModel>().addAnalysis(result);
+      await Navigator.of(context).pushNamed(
+        AppRoutes.analysis,
+        arguments: result,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Analiz başlatılırken beklenmeyen bir hata oluştu.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isAnalyzing = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final product = widget.product;
     final theme = Theme.of(context);
     final qtyText = product.quantity?.displayText;
+    final restrictionCount = context
+        .watch<ProfileViewModel>()
+        .restrictions
+        .length;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ürün Bilgisi')),
@@ -111,7 +158,28 @@ class ProductDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 2. İçerik listesi (yoksa açık uyarı + etiket girişi yönlendirmesi)
+          // 2. Kişiselleştirilmiş analiz düğmesi (Aşama 5 deterministik kural motoru)
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _isAnalyzing ? null : _analyzeForMyProfile,
+              icon: _isAnalyzing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.analytics_outlined),
+              label: Text(
+                _isAnalyzing
+                    ? 'Profilinize göre analiz ediliyor...'
+                    : 'Profilime Göre Analiz Et ($restrictionCount kısıtlama)',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 3. İçerik listesi (yoksa açık uyarı + etiket girişi yönlendirmesi)
           Text(
             'İçindekiler',
             style: theme.textTheme.titleMedium?.copyWith(
@@ -183,14 +251,6 @@ class ProductDetailScreen extends StatelessWidget {
                     Text(
                       product.ingredientsText!,
                       style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Kişiselleştirilmiş alerjen ve kısıtlama analizi Aşama 5\'te '
-                      'kural motoru eklendiğinde bu ekrandan başlatılacak.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
                     ),
                   ],
                 ),

@@ -1,0 +1,101 @@
+canonical_key,name_tr,e_number,function_category,explanation_tr,source_ref,reviewed
+wheat_flour,Buğday unu,,Tahıl / Ana bileşen,Glüten içeren buğday tahılı unu.,TGK_Etiketleme_Ek1,true
+wheat,Buğday,,Tahıl / Ana bileşen,Glüten içeren tahıl.,TGK_Etiketleme_Ek1,true
+wheat_starch,Buğday nişastası,,Kıvam artırıcı,Buğday kaynaklı nişasta; glüten içerebilir.,TGK_Etiketleme_Ek1,true
+semolina,İrmik,,Tahıl / Ana bileşen,Durum buğdayından elde edilen glütenli tahıl ürünü.,TGK_Etiketleme_Ek1,true
+bulgur,Bulgur,,Tahıl / Ana bileşen,Buğdaydan üretilen glütenli tahıl ürünü.,TGK_Etiketleme_Ek1,true
+couscous,Kuskus,,Tahıl / Ana bileşen,Buğday irmiğinden üretilen glütenli tahıl ürünü.,TGK_Etiketleme_Ek1,true
+barley,Arpa,,Tahıl / Ana bileşen,Glüten içeren arpa tahılı.,TGK_Etiketleme_Ek1,true
+barley_malt,Arpa maltı / Malt özütü,,Tatlandırıcı / Aroma,Arpadan üretilen malt; glüten içerir.,TGK_Etiketleme_Ek1,true
+rye,Çavdar,,Tahıl / Ana bileşen,Glüten içeren çavdar tahılı.,TGK_Etiketleme_Ek1,true
+spelt,Kılçıksız buğday (Siyez/Spelt),,Tahıl / Ana bileşen,Glüten içeren buğday türü.,TGK_Etiketleme_Ek1,true
+gluten,Glüten,,Protein / Bağlayıcı,Buğday, arpa ve çavdarda bulunan tahıl proteini.,TGK_Etiketleme_Ek1,true
+oats,Yulaf,,Tahıl,Çölyak için yalnızca sertifikalı glütensiz yulaf uygundur; çapraz bulaşma riski taşır.,TGK_Etiketleme_Ek1,true
+gluten_free_oats,Glütensiz yulaf,,Tahıl,Glütensiz sertifikalı işlenmiş yulaf.,Curated_Dict,true
+milk,Süt,,Süt ürünü,Hayvansal süt; süt proteini ve doğal süt şekeri (laktoz) içerir.,TGK_Etiketleme_Ek1,true
+lactose_free_milk,Laktozsuz süt,,Süt ürünü,Laktaz enzimiyle laktozu parçalanmış süt; süt proteini alerjisi için hâlâ alerjendir.,Curated_Dict,true
+milk_powder,Süt tozu,,Süt ürünü,Kurutulmuş süt; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
+whey_powder,Peynir altı suyu tozu,,Süt ürünü,Sütten elde edilir; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
+casein,Kazein / Kazeinat,,Süt proteini,Süt kaynaklı protein; süt alerjisi için alerjendir.,TGK_Etiketleme_Ek1,true
+butter,Tereyağı,,Yağ / Süt ürünü,Süt yağından üretilir; süt proteini ve eser miktarda laktoz içerebilir.,TGK_Etiketleme_Ek1,true
+cream,Krema / Süt kreması,,Süt ürünü,Sütten elde edilen yağlı bileşen; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
+yogurt,Yoğurt,,Süt ürünü,Fermente süt ürünü; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
+cheese,Peynir,,Süt ürünü,Sütten üretilir; süt proteini ve türüne göre laktoz içerir.,TGK_Etiketleme_Ek1,true
+lactose,Laktoz,,Süt şekeri,Sütte doğal olarak bulunan şeker.,TGK_Etiketleme_Ek1,true
+coconut_milk,Hindistan cevizi sütü,,Bitkisel sıvı,Bitkisel kaynaklıdır; hayvansal süt ve laktoz içermez.,Curated_Dict,true
+almond_milk,Badem sütü,,Bitkisel içecek,Bademden üretilir; hayvansal süt ve laktoz içermez ancak sert kabuklu yemiş içerir.,Curated_Dict,true
+soy_milk,Soya sütü,,Bitkisel içecek,Soyadan üretilir; hayvansal süt ve laktoz içermez ancak soya içerir.,Curated_Dict,true
+oat_milk,Yulaf sütü,,Bitkisel içecek,Yulaftan üretilir; hayvansal süt ve laktoz içermez, glüten çapraz bulaşması olabilir.,Curated_Dict,true
+rice_milk,Pirinç sütü,,Bitkisel içecek,Pirinçten üretilen bitkisel içecek; süt ve laktoz içermez.,Curated_Dict,true
+cocoa_butter,Kakao yağı,,Bitkisel yağ,Kakao çekirdeğinden elde edilen bitkisel yağ; süt ürünü değildir.,Curated_Dict,true
+shea_butter,Shea yağı,,Bitkisel yağ,Bitkisel kaynaklı yağ; süt ürünü değildir.,Curated_Dict,true
+egg,Yumurta,,Hayvansal bileşen,Bağlayıcı ve kabartıcı işlevli hayvansal alerjen.,TGK_Etiketleme_Ek1,true
+hazelnut,Fındık,,Sert kabuklu yemiş,Aroma ve doku veren sert kabuklu yemiş alerjeni.,TGK_Etiketleme_Ek1,true
+almond,Badem,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
+walnut,Ceviz,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
+pistachio,Antep fıstığı,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
+cashew,Kaju,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
+pecan,Pekan cevizi,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
+tree_nuts,Sert kabuklu yemişler,,Sert kabuklu yemiş,Fındık, badem, ceviz vb. yemiş grubu.,TGK_Etiketleme_Ek1,true
+peanut,Yer fıstığı,,Baklagil / Alerjen,Yüksek hassasiyet oluşturabilen ana gıda alerjeni.,TGK_Etiketleme_Ek1,true
+soy,Soya,,Baklagil / Alerjen,Bitkisel protein veya yağ kaynağı soya.,TGK_Etiketleme_Ek1,true
+soy_lecithin,Soya lesitini,E322,Emülgatör,Yağ ve su bazlı bileşenlerin karışık kalmasını sağlayan soya kaynaklı emülgatör.,TGK_Etiketleme_Ek1,true
+sunflower_lecithin,Ayçiçek lesitini,E322,Emülgatör,Ayçiçeğinden elde edilen emülgatör; soya içermez.,Curated_Dict,true
+lecithin_unspecified,Lesitin (kaynağı belirtilmemiş),E322,Emülgatör,Kaynağı yazılmamış lesitin genellikle soya veya ayçiçeği kaynaklı olabilir.,Curated_Dict,true
+sesame,Susam,,Tohum / Alerjen,Ana alerjen grubundaki yağlı tohum.,TGK_Etiketleme_Ek1,true
+tahini,Tahin,,Susam ürünü,Öğütülmüş susamdan elde edilir; susam alerjeni içerir.,TGK_Etiketleme_Ek1,true
+fish,Balık,,Deniz ürünü,Hayvansal deniz ürünü alerjeni.,TGK_Etiketleme_Ek1,true
+crustaceans,Kabuklular (Karides/Yengeç),,Deniz ürünü,Kabuklu deniz ürünleri alerjeni.,TGK_Etiketleme_Ek1,true
+molluscs,Yumuşakçalar (Midye/Kalamar),,Deniz ürünü,Yumuşakça deniz ürünleri alerjeni.,TGK_Etiketleme_Ek1,true
+celery,Kereviz,,Sebze / Aroma,Ana alerjen grubundaki sebze/baharat.,TGK_Etiketleme_Ek1,true
+mustard,Hardal,,Baharat / Sos,Ana alerjen grubundaki tohum/baharat.,TGK_Etiketleme_Ek1,true
+lupin,Acı bakla (Lupin),,Baklagil / Alerjen,Un veya protein katkısı olarak kullanılabilen ana alerjen.,TGK_Etiketleme_Ek1,true
+sulphites,Kükürt dioksit / Sülfitler,E220,Koruyucu / Antioksidan,Renk koruma ve raf ömrü için kullanılan sülfit grubu katkı maddesi.,TGK_Etiketleme_Ek1,true
+palm_oil,Palm yağı,,Bitkisel yağ,Kıvam ve raf ömrü için kullanılan palmiye kaynaklı bitkisel yağ.,Curated_Dict,true
+vegetable_oil_unspecified,Bitkisel yağ (türü belirtilmemiş),,Yağ,Kaynağı belirtilmemiş bitkisel yağ; palm yağı içerebilir.,Curated_Dict,true
+sunflower_oil,Ayçiçek yağı,,Bitkisel yağ,Ayçiçeği tohumundan elde edilen bitkisel yağ.,Curated_Dict,true
+olive_oil,Zeytinyağı,,Bitkisel yağ,Zeytin meyvesinden elde edilen bitkisel yağ.,Curated_Dict,true
+canola_oil,Kanola / Kolza yağı,,Bitkisel yağ,Bitkisel sıvı yağ.,Curated_Dict,true
+coconut_oil,Hindistan cevizi yağı,,Bitkisel yağ,Hindistan cevizinden elde edilen bitkisel yağ.,Curated_Dict,true
+honey,Bal,,Doğal tatlandırıcı,Arı kaynaklı doğal tatlandırıcı; vegan beslenmeye uygun değildir.,Curated_Dict,true
+gelatin,Jelatin,E441,Jelleştirici / Kıvam artırıcı,Hayvansal kolajenden elde edilir; vegan ve vejetaryen beslenmeye uygun değildir.,Curated_Dict,true
+carmine,Karmin (Koşinil),E120,Renklendirici,Böcek kaynaklı kırmızı gıda boyası; vegan ve vejetaryen beslenmeye uygun değildir.,Curated_Dict,true
+beeswax,Balmumu,E901,Parlatıcı,Arı kaynaklı kaplama maddesi; vegan beslenmeye uygun değildir.,Curated_Dict,true
+meat_poultry,Et / Tavuk / Et suyu,,Hayvansal bileşen,Hayvansal protein kaynağı; vegan ve vejetaryen beslenmeye uygun değildir.,Curated_Dict,true
+mono_diglycerides,Yağ asitlerinin mono ve digliseritleri,E471,Emülgatör,Bitkisel veya hayvansal yağ kaynaklı olabilen emülgatör.,Curated_Dict,true
+water,Su,,Ana bileşen,Çözücü ve kıvam düzenleyici temel bileşen.,Curated_Dict,true
+sugar,Şeker,,Tatlandırıcı,Tat ve doku kazandıran karbonhidrat.,Curated_Dict,true
+glucose_fructose_syrup,Glikoz-fruktoz şurubu,,Tatlandırıcı,Nişasta kaynaklı sıvı tatlandırıcı.,Curated_Dict,true
+salt,Tuz,,Tatlandırıcı / Koruyucu,Lezzet ve raf ömrü için kullanılan mineral.,Curated_Dict,true
+rice,Pirinç,,Tahıl,Doğal olarak glüten içermeyen tahıl.,Curated_Dict,true
+rice_flour,Pirinç unu,,Tahıl / Un,Doğal olarak glüten içermeyen pirinç unu.,Curated_Dict,true
+corn_starch,Mısır nişastası,,Kıvam artırıcı,Mısırdan elde edilen glütensiz kıvam verici.,Curated_Dict,true
+potato_starch,Patates nişastası,,Kıvam artırıcı,Patatesten elde edilen glütensiz kıvam verici.,Curated_Dict,true
+cocoa,Kakao,,Aroma / Renk bileşeni,Kakao çekirdeğinden elde edilen kakaolu bileşen.,Curated_Dict,true
+coffee,Kahve,,Aroma bileşeni,Kafein ve kahve aroması kaynağı.,Curated_Dict,true
+yeast,Maya,,Fermentasyon / Kabartıcı,Hamur kabartma veya fermantasyon kültürü.,Curated_Dict,true
+kefir_culture,Kefir / Yoğurt mayası,,Fermentasyon kültürü,Fermentasyon sağlayan mikroorganizma kültürü.,Curated_Dict,true
+carbon_dioxide,Karbondioksit,E290,Gaz / İtici gaz,İçeceklerde gazlılık sağlar.,Curated_Dict,true
+citric_acid,Sitrik asit,E330,Asitlik düzenleyici,Ekşilik verir ve pH dengesini korur.,Curated_Dict,true
+phosphoric_acid,Fosforik asit,E338,Asitlik düzenleyici,Özellikle kolalı içeceklerde asitlik düzenleyici.,Curated_Dict,true
+caramel_color,Karamel renklendirici,E150d,Renklendirici,Ürüne kahverengi renk veren renklendirici.,Curated_Dict,true
+ascorbic_acid,Askorbik asit (C vitamini),E300,Antioksidan,Ürünün oksitlenmesini ve kararmasını önler.,Curated_Dict,true
+potassium_sorbate,Potasyum sorbat,E202,Koruyucu,Küf ve maya oluşumunu önlemeye yardımcı koruyucu.,Curated_Dict,true
+sodium_benzoate,Sodyum benzoat,E211,Koruyucu,Asidik gıdalarda mikroorganizma üremesini engelleyen koruyucu.,Curated_Dict,true
+sodium_bicarbonate,Sodyum bikarbonat (Kabartma tozu),E500,Kabartıcı,Pişirme sırasında hamurun kabarmasını sağlar.,Curated_Dict,true
+ammonium_bicarbonate,Amonyum bikarbonat,E503,Kabartıcı,Bisküvi ve fırın ürünlerinde kabartıcı.,Curated_Dict,true
+disodium_diphosphate,Sodyum asit pirofosfat,E450,Kabartıcı / Stabilizör,Kabartma tozlarında yardımcı kabartıcı.,Curated_Dict,true
+pectin,Pektin,E440,Kıvam artırıcı,Meyve kaynaklı bitkisel jelleştirici.,Curated_Dict,true
+guar_gum,Guar gam,E412,Kıvam artırıcı,Baklagil tohumundan elde edilen bitkisel kıvam artırıcı.,Curated_Dict,true
+xanthan_gum,Ksantan gam,E415,Kıvam artırıcı,Fermentasyonla üretilen kıvam artırıcı ve stabilizör.,Curated_Dict,true
+carrageenan,Karragenan,E407,Kıvam artırıcı,Deniz yosunundan elde edilen bitkisel kıvam artırıcı.,Curated_Dict,true
+pgpr,Poligliserol polirisinoleat (PGPR),E476,Emülgatör,Çikolata ve kaplamalarda akışkanlık düzenleyici emülgatör.,Curated_Dict,true
+msg,Monosodyum glutamat (MSG),E621,Lezzet artırıcı,Tuzlu gıdalarda umami tadını belirginleştirir.,Curated_Dict,true
+aspartame,Aspartam,E951,Yapay tatlandırıcı,Düşük kalorili yapay tatlandırıcı; fenilalanin kaynağıdır.,Curated_Dict,true
+acesulfame_k,Asesülfam K,E950,Yapay tatlandırıcı,Isıya dayanıklı yapay tatlandırıcı.,Curated_Dict,true
+sucralose,Sukraloz,E955,Yapay tatlandırıcı,Şekerden türetilen düşük kalorili yapay tatlandırıcı.,Curated_Dict,true
+vanillin,Vanilin / Vanilya,,Aroma verici,Vanilya aroması verir.,Curated_Dict,true
+cinnamon,Tarçın,,Baharat,Doğal baharat.,Curated_Dict,true
+date_paste,Hurma / Hurma ezmesi,,Meyve / Tatlandırıcı,Doğal meyve bazlı tatlandırıcı ve bağlayıcı.,Curated_Dict,true
+fruit_berry,Meyve / Meyve püresi (Çilek, Elma, Muz vb.),,Meyve bileşeni,Doğal meyve bileşeni.,Curated_Dict,true
+natural_flavoring,Aroma verici (kaynağı belirtilmemiş),,Aroma verici,Koku ve tat veren bileşen; kaynağı etikette belirtilmemiş.,Curated_Dict,true

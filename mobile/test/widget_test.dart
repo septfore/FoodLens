@@ -15,6 +15,7 @@ import 'package:foodwise/data/mock_data.dart';
 import 'package:foodwise/features/profile/profile_view_model.dart';
 import 'package:foodwise/models/enums.dart';
 import 'package:foodwise/models/local_profile.dart';
+import 'package:foodwise/repositories/analysis_repository.dart';
 import 'package:foodwise/repositories/health_repository.dart';
 import 'package:foodwise/repositories/product_repository.dart';
 import 'package:foodwise/services/local_profile_storage.dart';
@@ -131,10 +132,75 @@ ProductRepository _mockProductRepository() {
   );
 }
 
+AnalysisRepository _mockAnalysisRepository() {
+  final mockClient = MockClient((request) async {
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final inputType = body['input_type'] as String? ?? 'manual';
+    return _jsonBytes({
+      'analysis_id': 'live-test-1',
+      'product_name': body['product_name'] ?? 'Nutella',
+      'brand': inputType == 'barcode' ? 'Ferrero' : null,
+      'barcode': body['barcode'],
+      'input_type': inputType,
+      'overall_status': 'CONFLICT',
+      'status_label_tr': 'Kısıtlamanızla çelişen içerik bulundu',
+      'restriction_findings': [
+        {
+          'restriction_code': 'nuts',
+          'restriction_name_tr': 'Sert Kabuklu Yemişler',
+          'kind': 'allergy',
+          'status': 'CONFLICT',
+          'evidence': [
+            {
+              'matched_text': 'fındık (%13)',
+              'source_label_tr': 'Etiket metni',
+              'rule_label_tr': 'Kesin içerir',
+            },
+          ],
+        },
+      ],
+      'ingredients': [
+        {
+          'raw_text': 'fındık (%13)',
+          'canonical_key': 'hazelnut',
+          'recognized': true,
+          'function_category_tr': 'Sert kabuklu yemiş',
+          'explanation_tr': 'Aroma ve doku veren sert kabuklu yemiş alerjeni.',
+          'match_method': 'alias',
+        },
+      ],
+      'unknown_ingredients': <String>[],
+      'has_cross_contamination_info': false,
+      'trace_notice_tr': null,
+      'nutrition': <dynamic>[],
+      'scores': null,
+      'data_quality': {
+        'ingredients': 'sufficient',
+        'nutrition': 'insufficient',
+        'issues': <String>[],
+      },
+      'source': {
+        'type': 'user_label',
+        'label_tr': 'Manuel Giriş',
+        'verification': 'unverified',
+      },
+      'ai': {'status': 'skipped', 'reason': 'deterministic_rule_engine'},
+      'rules_version': '2026.12.1',
+      'created_at_utc': '2026-12-06T18:00:00Z',
+      'disclaimer_tr':
+          'Bu değerlendirme ürün etiketi verisine dayanır, tıbbi tavsiye değildir.',
+    }, 200);
+  });
+  return AnalysisRepository(
+    ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+  );
+}
+
 Widget _buildTestApp({
   bool onboardingCompleted = true,
   HealthRepository? healthRepository,
   ProductRepository? productRepository,
+  AnalysisRepository? analysisRepository,
 }) {
   return FoodWiseApp(
     profileStorage: InMemoryProfileStorage(
@@ -142,6 +208,7 @@ Widget _buildTestApp({
     ),
     healthRepository: healthRepository ?? _okHealthRepository(),
     productRepository: productRepository ?? _mockProductRepository(),
+    analysisRepository: analysisRepository ?? _mockAnalysisRepository(),
   );
 }
 
@@ -382,20 +449,40 @@ void main() {
 
         final buttonFinder = find.widgetWithText(
           FilledButton,
-          'İçerikleri Analiz Et (Aşama 5)',
+          'İçerikleri Analiz Et (4 kısıtlama)',
+        );
+        await tester.scrollUntilVisible(
+          buttonFinder,
+          200,
+          scrollable: find.byType(Scrollable).first,
         );
         expect(tester.widget<FilledButton>(buttonFinder).onPressed, isNull);
 
         await tester.enterText(
           find.widgetWithText(TextField, 'İçindekiler metni'),
-          'Pirinç unu, tuz',
+          'Pirinç unu, fındık (%13), tuz',
         );
         await tester.pump();
         expect(tester.widget<FilledButton>(buttonFinder).onPressed, isNull);
 
-        await tester.tap(find.byType(CheckboxListTile));
+        final confirmTile = find.byType(CheckboxListTile);
+        await tester.ensureVisible(confirmTile);
+        await tester.pumpAndSettle();
+        await tester.tap(confirmTile);
         await tester.pump();
         expect(tester.widget<FilledButton>(buttonFinder).onPressed, isNotNull);
+
+        // Onay sonrası canlı analizi çalıştırıp sonuç ekranına geçişi doğrula
+        await tester.ensureVisible(buttonFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(buttonFinder);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Analiz Sonucu'), findsOneWidget);
+        expect(
+          find.text('Kısıtlamanızla çelişen içerik bulundu'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -421,6 +508,19 @@ void main() {
         expect(find.text('Nutella'), findsOneWidget);
         expect(
           find.textContaining('Kaynak: Open Food Facts · Doğrulanmamış'),
+          findsOneWidget,
+        );
+
+        // Ürün detayından doğrudan profil analizini çalıştır
+        final analyzeBtn = find.text('Profilime Göre Analiz Et (4 kısıtlama)');
+        await tester.ensureVisible(analyzeBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(analyzeBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Analiz Sonucu'), findsOneWidget);
+        expect(
+          find.text('Kısıtlamanızla çelişen içerik bulundu'),
           findsOneWidget,
         );
       },

@@ -8,6 +8,7 @@ import 'core/api_client.dart';
 import 'features/history/history_view_model.dart';
 import 'features/home/backend_status_view_model.dart';
 import 'features/profile/profile_view_model.dart';
+import 'repositories/analysis_repository.dart';
 import 'repositories/health_repository.dart';
 import 'repositories/product_repository.dart';
 import 'services/local_profile_storage.dart';
@@ -23,11 +24,13 @@ class FoodWiseApp extends StatelessWidget {
     this.profileStorage,
     this.healthRepository,
     this.productRepository,
+    this.analysisRepository,
   });
 
   final LocalProfileStorage? profileStorage;
   final HealthRepository? healthRepository;
   final ProductRepository? productRepository;
+  final AnalysisRepository? analysisRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +47,10 @@ class FoodWiseApp extends StatelessWidget {
         ProxyProvider<ApiClient, ProductRepository>(
           update: (_, apiClient, _) =>
               productRepository ?? ProductRepository(apiClient),
+        ),
+        ProxyProvider<ApiClient, AnalysisRepository>(
+          update: (_, apiClient, _) =>
+              analysisRepository ?? AnalysisRepository(apiClient),
         ),
         ChangeNotifierProvider<BackendStatusViewModel>(
           create: (context) => BackendStatusViewModel(
