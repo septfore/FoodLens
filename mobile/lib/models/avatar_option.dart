@@ -1,10 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 /// Kullanıcının ilk kurulumda ve profilde seçebileceği hazır avatar seçeneği.
 ///
-/// Supabase Storage kullanmadan sade, hızlı ve çevrimdışı çalışan bir profil
-/// resmi deneyimi sunar. Aşama 6'da `image_picker` eklendiğinde cihaz içi
-/// galeri fotoğrafı desteği de eklenebilir.
+/// İsteğe bağlı olarak galeriden seçilen yerel profil fotoğrafı da
+/// (`ProfileAvatar.customPhotoBase64`) tamamen cihaz içinde desteklenir.
 class AvatarOption {
   const AvatarOption({
     required this.id,
@@ -87,23 +89,38 @@ class AvatarOption {
   }
 }
 
-/// Seçili avatarı yuvarlak profil resmi olarak çizen ortak widget.
+/// Seçili avatarı veya cihazdaki özel profil fotoğrafını yuvarlak olarak çizen
+/// ortak widget.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({
     super.key,
     required this.avatarId,
+    this.customPhotoBase64,
     this.radius = 24,
     this.selected = false,
   });
 
   final String avatarId;
+  final String? customPhotoBase64;
   final double radius;
   final bool selected;
+
+  Uint8List? _decodePhotoBytes() {
+    final raw = customPhotoBase64;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final bytes = base64Decode(raw);
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final option = AvatarOption.byId(avatarId);
     final theme = Theme.of(context);
+    final photoBytes = _decodePhotoBytes();
 
     return Container(
       decoration: BoxDecoration(
@@ -115,11 +132,14 @@ class ProfileAvatar extends StatelessWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: option.backgroundColor,
-        child: Icon(
-          option.icon,
-          size: radius * 1.05,
-          color: option.foregroundColor,
-        ),
+        backgroundImage: photoBytes != null ? MemoryImage(photoBytes) : null,
+        child: photoBytes == null
+            ? Icon(
+                option.icon,
+                size: radius * 1.05,
+                color: option.foregroundColor,
+              )
+            : null,
       ),
     );
   }

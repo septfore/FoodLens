@@ -38,7 +38,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aşama 5'),
+              label: const Text('Aşama 6'),
             ),
           ),
         ],
@@ -61,6 +61,7 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       ProfileAvatar(
                         avatarId: profileVm.avatarId,
+                        customPhotoBase64: profileVm.customPhotoBase64,
                         radius: 20,
                       ),
                       const SizedBox(width: 10),

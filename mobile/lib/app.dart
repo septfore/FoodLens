@@ -12,12 +12,14 @@ import 'repositories/analysis_repository.dart';
 import 'repositories/health_repository.dart';
 import 'repositories/product_repository.dart';
 import 'services/local_profile_storage.dart';
+import 'services/ocr_service.dart';
+import 'services/profile_photo_picker.dart';
 
 /// Uygulamanın kök widget'ı.
 ///
-/// `MultiProvider`, `ApiClient`, repository'ler, yerel profil deposu ve
-/// ViewModel'leri tüm ekranların erişebileceği şekilde widget ağacının
-/// en üstüne yerleştirir.
+/// `MultiProvider`, `ApiClient`, repository'ler, yerel profil deposu, cihaz içi
+/// OCR servisi ve ViewModel'leri tüm ekranların erişebileceği şekilde widget
+/// ağacının en üstüne yerleştirir.
 class FoodWiseApp extends StatelessWidget {
   const FoodWiseApp({
     super.key,
@@ -25,12 +27,16 @@ class FoodWiseApp extends StatelessWidget {
     this.healthRepository,
     this.productRepository,
     this.analysisRepository,
+    this.ocrService,
+    this.profilePhotoPicker,
   });
 
   final LocalProfileStorage? profileStorage;
   final HealthRepository? healthRepository;
   final ProductRepository? productRepository;
   final AnalysisRepository? analysisRepository;
+  final OcrService? ocrService;
+  final ProfilePhotoPicker? profilePhotoPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +45,17 @@ class FoodWiseApp extends StatelessWidget {
         Provider<ApiClient>(
           create: (_) => ApiClient(baseUrl: AppEnv.apiBaseUrl),
           dispose: (_, client) => client.dispose(),
+        ),
+        Provider<OcrService>(
+          create: (_) => ocrService ?? MlKitOcrService(),
+          dispose: (_, service) {
+            if (ocrService == null) {
+              service.dispose();
+            }
+          },
+        ),
+        Provider<ProfilePhotoPicker>(
+          create: (_) => profilePhotoPicker ?? ProfilePhotoPicker(),
         ),
         ProxyProvider<ApiClient, HealthRepository>(
           update: (_, apiClient, _) =>

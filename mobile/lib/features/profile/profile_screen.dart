@@ -5,6 +5,7 @@ import '../../core/widgets/empty_view.dart';
 import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
 import '../../models/user_restriction.dart';
+import '../../services/profile_photo_picker.dart';
 import 'profile_view_model.dart';
 
 /// Kullanıcının cihazında saklanan yerel profilini ve 4 gruptaki beslenme
@@ -37,7 +38,11 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  ProfileAvatar(avatarId: vm.avatarId, radius: 28),
+                  ProfileAvatar(
+                    avatarId: vm.avatarId,
+                    customPhotoBase64: vm.customPhotoBase64,
+                    radius: 28,
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -173,6 +178,7 @@ class ProfileScreen extends StatelessWidget {
       builder: (_) => _EditIdentitySheet(
         initialName: vm.displayName,
         initialAvatarId: vm.avatarId,
+        initialCustomPhotoBase64: vm.customPhotoBase64,
       ),
     );
   }
@@ -214,10 +220,12 @@ class _EditIdentitySheet extends StatefulWidget {
   const _EditIdentitySheet({
     required this.initialName,
     required this.initialAvatarId,
+    this.initialCustomPhotoBase64,
   });
 
   final String initialName;
   final String initialAvatarId;
+  final String? initialCustomPhotoBase64;
 
   @override
   State<_EditIdentitySheet> createState() => _EditIdentitySheetState();
@@ -226,12 +234,15 @@ class _EditIdentitySheet extends StatefulWidget {
 class _EditIdentitySheetState extends State<_EditIdentitySheet> {
   late final TextEditingController _nameController;
   late String _selectedAvatarId;
+  String? _customPhotoBase64;
+  String? _photoError;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialName);
     _selectedAvatarId = widget.initialAvatarId;
+    _customPhotoBase64 = widget.initialCustomPhotoBase64;
   }
 
   @override
@@ -240,9 +251,25 @@ class _EditIdentitySheetState extends State<_EditIdentitySheet> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      final picker = context.read<ProfilePhotoPicker>();
+      final encoded = await picker.pickAsBase64();
+      if (!mounted || encoded == null) return;
+      setState(() {
+        _customPhotoBase64 = encoded;
+        _photoError = null;
+      });
+    } on ProfilePhotoException catch (e) {
+      if (!mounted) return;
+      setState(() => _photoError = e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final theme = Theme.of(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + bottomInset),
@@ -253,7 +280,7 @@ class _EditIdentitySheetState extends State<_EditIdentitySheet> {
           children: [
             Text(
               'Profil Bilgilerini Düzenle',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -264,17 +291,75 @@ class _EditIdentitySheetState extends State<_EditIdentitySheet> {
               decoration: const InputDecoration(labelText: 'Profil İsmi'),
             ),
             const SizedBox(height: 14),
+            Row(
+              children: [
+                ProfileAvatar(
+                  avatarId: _selectedAvatarId,
+                  customPhotoBase64: _customPhotoBase64,
+                  radius: 26,
+                  selected: _customPhotoBase64 != null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _pickPhoto,
+                        icon: const Icon(
+                          Icons.photo_library_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _customPhotoBase64 == null
+                              ? 'Galeriden Fotoğraf Seç'
+                              : 'Fotoğrafı Değiştir',
+                        ),
+                      ),
+                      if (_customPhotoBase64 != null)
+                        TextButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _customPhotoBase64 = null;
+                              _photoError = null;
+                            });
+                          },
+                          icon: const Icon(Icons.close, size: 16),
+                          label: const Text('Kaldır'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (_photoError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _photoError!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
             Wrap(
               spacing: 12,
               runSpacing: 12,
               children: [
                 for (final avatar in AvatarOption.presets)
                   GestureDetector(
-                    onTap: () => setState(() => _selectedAvatarId = avatar.id),
+                    onTap: () => setState(() {
+                      _selectedAvatarId = avatar.id;
+                      _customPhotoBase64 = null;
+                      _photoError = null;
+                    }),
                     child: ProfileAvatar(
                       avatarId: avatar.id,
                       radius: 24,
-                      selected: _selectedAvatarId == avatar.id,
+                      selected:
+                          _customPhotoBase64 == null &&
+                          _selectedAvatarId == avatar.id,
                     ),
                   ),
               ],
@@ -289,6 +374,8 @@ class _EditIdentitySheetState extends State<_EditIdentitySheet> {
                   await context.read<ProfileViewModel>().updateIdentity(
                     displayName: _nameController.text,
                     avatarId: _selectedAvatarId,
+                    customPhotoBase64: _customPhotoBase64,
+                    clearCustomPhoto: _customPhotoBase64 == null,
                   );
                   navigator.pop();
                 },

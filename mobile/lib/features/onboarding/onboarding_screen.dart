@@ -5,6 +5,7 @@ import '../../data/restriction_catalog.dart';
 import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
 import '../../models/user_restriction.dart';
+import '../../services/profile_photo_picker.dart';
 import '../profile/profile_view_model.dart';
 
 /// Uygulama ilk kez açıldığında çalışan 2 adımlı yerel profil kurulumu.
@@ -27,6 +28,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   int _step = 0; // 0 = Profil & Alerjenler, 1 = Hastalıklar & Tercihler
   String _selectedAvatarId = AvatarOption.presets.first.id;
+  String? _customPhotoBase64;
+  String? _photoError;
   final Set<String> _selectedAllergenCodes = <String>{};
   final List<String> _customAllergens = <String>[];
 
@@ -58,6 +61,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       });
     } else {
       _customAllergenController.clear();
+    }
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    try {
+      final picker = context.read<ProfilePhotoPicker>();
+      final encoded = await picker.pickAsBase64();
+      if (!mounted || encoded == null) return;
+      setState(() {
+        _customPhotoBase64 = encoded;
+        _photoError = null;
+      });
+    } on ProfilePhotoException catch (e) {
+      if (!mounted) return;
+      setState(() => _photoError = e.message);
     }
   }
 
@@ -150,6 +168,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     await context.read<ProfileViewModel>().completeOnboarding(
       displayName: _nameController.text.trim(),
       avatarId: _selectedAvatarId,
+      customPhotoBase64: _customPhotoBase64,
       restrictions: restrictions,
     );
 
@@ -227,7 +246,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 20),
 
-        // Profil resmi (hazır avatarlar)
+        // Profil resmi (galeri fotoğrafı veya hazır avatarlar)
         Text(
           'Profil Resmi Seç',
           style: theme.textTheme.titleMedium?.copyWith(
@@ -236,11 +255,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'İstersen Aşama 6\'da galeriden fotoğraf da seçebileceksin.',
+          'Galeriden fotoğraf seçebilir veya hazır avatarlardan birini '
+          'kullanabilirsin. Fotoğrafın yalnızca bu cihazda saklanır.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            ProfileAvatar(
+              avatarId: _selectedAvatarId,
+              customPhotoBase64: _customPhotoBase64,
+              radius: 28,
+              selected: _customPhotoBase64 != null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: _pickProfilePhoto,
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: Text(
+                      _customPhotoBase64 == null
+                          ? 'Galeriden Fotoğraf Seç'
+                          : 'Fotoğrafı Değiştir',
+                    ),
+                  ),
+                  if (_customPhotoBase64 != null)
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _customPhotoBase64 = null;
+                          _photoError = null;
+                        });
+                      },
+                      icon: const Icon(Icons.close, size: 16),
+                      label: const Text('Kaldır'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (_photoError != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _photoError!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
@@ -248,20 +317,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             for (final avatar in AvatarOption.presets)
               GestureDetector(
-                onTap: () => setState(() => _selectedAvatarId = avatar.id),
+                onTap: () => setState(() {
+                  _selectedAvatarId = avatar.id;
+                  _customPhotoBase64 = null;
+                  _photoError = null;
+                }),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ProfileAvatar(
                       avatarId: avatar.id,
                       radius: 26,
-                      selected: _selectedAvatarId == avatar.id,
+                      selected:
+                          _customPhotoBase64 == null &&
+                          _selectedAvatarId == avatar.id,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       avatar.labelTr,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: _selectedAvatarId == avatar.id
+                        fontWeight:
+                            _customPhotoBase64 == null &&
+                                _selectedAvatarId == avatar.id
                             ? FontWeight.w700
                             : FontWeight.w400,
                       ),

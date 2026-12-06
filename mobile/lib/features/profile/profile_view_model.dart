@@ -27,6 +27,7 @@ class ProfileViewModel extends ChangeNotifier {
   bool get isOnboardingCompleted => _profile.onboardingCompleted;
   String get displayName => _profile.displayName;
   String get avatarId => _profile.avatarId;
+  String? get customPhotoBase64 => _profile.customPhotoBase64;
 
   List<RestrictionOption> get catalog => RestrictionCatalog.all;
   List<UserRestriction> get restrictions =>
@@ -53,10 +54,12 @@ class ProfileViewModel extends ChangeNotifier {
     required String displayName,
     required String avatarId,
     required List<UserRestriction> restrictions,
+    String? customPhotoBase64,
   }) async {
     _profile = LocalProfile(
       displayName: displayName.trim(),
       avatarId: avatarId,
+      customPhotoBase64: customPhotoBase64,
       onboardingCompleted: true,
       privacyAcknowledged: true,
       restrictions: restrictions,
@@ -68,6 +71,8 @@ class ProfileViewModel extends ChangeNotifier {
   Future<void> updateIdentity({
     required String displayName,
     required String avatarId,
+    String? customPhotoBase64,
+    bool clearCustomPhoto = false,
   }) async {
     final cleaned = displayName.trim();
     if (cleaned.isEmpty) return;
@@ -75,6 +80,8 @@ class ProfileViewModel extends ChangeNotifier {
     _profile = _profile.copyWith(
       displayName: cleaned,
       avatarId: avatarId,
+      customPhotoBase64: customPhotoBase64,
+      clearCustomPhoto: clearCustomPhoto,
     );
     await storage.saveProfile(_profile);
     notifyListeners();

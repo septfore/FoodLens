@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,8 @@ import 'package:foodwise/repositories/analysis_repository.dart';
 import 'package:foodwise/repositories/health_repository.dart';
 import 'package:foodwise/repositories/product_repository.dart';
 import 'package:foodwise/services/local_profile_storage.dart';
+import 'package:foodwise/services/ocr_service.dart';
+import 'package:foodwise/services/ocr_text_cleaner.dart';
 
 http.Response _jsonBytes(Object data, int statusCode) {
   return http.Response.bytes(
@@ -196,11 +199,48 @@ AnalysisRepository _mockAnalysisRepository() {
   );
 }
 
+/// 1×1 şeffaf PNG (widget testlerinde `Image.memory` önizlemesi için).
+final Uint8List _samplePngBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
+class _FakeOcrService implements OcrService {
+  _FakeOcrService({
+    this.supported = true,
+    this.rawTextToReturn,
+    this.errorToThrow,
+  });
+
+  final bool supported;
+  final String? rawTextToReturn;
+  final OcrException? errorToThrow;
+  OcrSource? lastSource;
+
+  @override
+  bool get isSupported => supported;
+
+  @override
+  Future<OcrCaptureResult?> captureAndRecognize(OcrSource source) async {
+    lastSource = source;
+    if (errorToThrow != null) throw errorToThrow!;
+    if (rawTextToReturn == null) return null;
+    return OcrCaptureResult(
+      source: source,
+      cleaned: OcrTextCleaner.clean(rawTextToReturn!),
+      previewBytes: _samplePngBytes,
+    );
+  }
+
+  @override
+  void dispose() {}
+}
+
 Widget _buildTestApp({
   bool onboardingCompleted = true,
   HealthRepository? healthRepository,
   ProductRepository? productRepository,
   AnalysisRepository? analysisRepository,
+  OcrService? ocrService,
 }) {
   return FoodWiseApp(
     profileStorage: InMemoryProfileStorage(
@@ -209,6 +249,7 @@ Widget _buildTestApp({
     healthRepository: healthRepository ?? _okHealthRepository(),
     productRepository: productRepository ?? _mockProductRepository(),
     analysisRepository: analysisRepository ?? _mockAnalysisRepository(),
+    ocrService: ocrService ?? _FakeOcrService(),
   );
 }
 
@@ -644,13 +685,205 @@ void main() {
       await vm.removeRestriction(added.id);
       expect(vm.restrictions.length, initialCount);
 
-      await vm.updateIdentity(displayName: 'Yeni İsim', avatarId: 'heart');
+      await vm.updateIdentity(
+        displayName: 'Yeni İsim',
+        avatarId: 'heart',
+        customPhotoBase64: base64Encode(_samplePngBytes),
+      );
       expect(vm.displayName, 'Yeni İsim');
       expect(vm.avatarId, 'heart');
+      expect(vm.customPhotoBase64, isNotNull);
+
+      final reloaded = await storage.loadProfile();
+      expect(reloaded.customPhotoBase64, base64Encode(_samplePngBytes));
+
+      await vm.updateIdentity(
+        displayName: 'Yeni İsim',
+        avatarId: 'heart',
+        clearCustomPhoto: true,
+      );
+      expect(vm.customPhotoBase64, isNull);
 
       await vm.resetProfile();
       expect(vm.isOnboardingCompleted, isFalse);
       expect(vm.restrictions, isEmpty);
+      expect(vm.customPhotoBase64, isNull);
     });
+  });
+
+  group('Aşama 6 cihaz içi OCR widget testleri', () {
+    testWidgets(
+      'OCR metni doldurur, onayı sıfır tutar ve onay sonrası label_photo analizi gönderir',
+      (tester) async {
+        String? sentInputType;
+        final mockClient = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          sentInputType = body['input_type'] as String?;
+          return _jsonBytes({
+            'analysis_id': 'ocr-live-1',
+            'product_name': 'Kakaolu Gofret',
+            'brand': null,
+            'barcode': null,
+            'input_type': sentInputType ?? 'label_photo',
+            'overall_status': 'CONFLICT',
+            'status_label_tr': 'Kısıtlamanızla çelişen içerik bulundu',
+            'restriction_findings': <dynamic>[],
+            'ingredients': <dynamic>[],
+            'unknown_ingredients': <String>[],
+            'has_cross_contamination_info': true,
+            'trace_notice_tr': 'Eser miktarda fındık içerebilir.',
+            'nutrition': <dynamic>[],
+            'scores': null,
+            'data_quality': {
+              'ingredients': 'sufficient',
+              'nutrition': 'insufficient',
+              'issues': <String>[],
+            },
+            'source': {
+              'type': 'user_label',
+              'label_tr': 'Etiket Fotoğrafı (OCR)',
+              'verification': 'unverified',
+            },
+            'ai': {'status': 'skipped', 'reason': 'deterministic_rule_engine'},
+            'rules_version': '2026.12.1',
+            'created_at_utc': '2026-12-06T20:00:00Z',
+            'disclaimer_tr':
+                'Bu değerlendirme ürün etiketi verisine dayanır, tıbbi tavsiye değildir.',
+          }, 200);
+        });
+        final analysisRepo = AnalysisRepository(
+          ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+        );
+        final fakeOcr = _FakeOcrService(
+          rawTextToReturn:
+              'ÇITIR GOFRET\n'
+              'İçindekiler: Buğday unu, fındık (%8), şeker.\n'
+              'Besin Değerleri\nEnerji: 500 kcal\n'
+              'Eser miktarda süt içerebilir.',
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(analysisRepository: analysisRepo, ocrService: fakeOcr),
+        );
+        await tester.pumpAndSettle();
+
+        final ocrCard = find.text('Etiket Fotoğrafı / Galeri');
+        await tester.scrollUntilVisible(ocrCard, 200);
+        await tester.ensureVisible(ocrCard);
+        await tester.pumpAndSettle();
+        await tester.tap(ocrCard);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Galeriden Seç'));
+        await tester.pumpAndSettle();
+
+        expect(fakeOcr.lastSource, OcrSource.gallery);
+        expect(
+          find.text('İçindekiler bölümü otomatik ayrıştırıldı'),
+          findsOneWidget,
+        );
+        expect(find.text('Karşılaştırmak için büyüt'), findsOneWidget);
+
+        // OCR sonrası metin dolmuş olsa bile kullanıcı onayı olmadan buton pasif olmalı
+        final analyzeBtn = find.widgetWithText(
+          FilledButton,
+          'İçerikleri Analiz Et (4 kısıtlama)',
+        );
+        await tester.scrollUntilVisible(
+          analyzeBtn,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.widget<FilledButton>(analyzeBtn).onPressed, isNull);
+
+        final confirmTile = find.byType(CheckboxListTile);
+        await tester.ensureVisible(confirmTile);
+        await tester.pumpAndSettle();
+        await tester.tap(confirmTile);
+        await tester.pump();
+        expect(tester.widget<FilledButton>(analyzeBtn).onPressed, isNotNull);
+
+        await tester.ensureVisible(analyzeBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(analyzeBtn);
+        await tester.pumpAndSettle();
+
+        expect(sentInputType, 'label_photo');
+        expect(find.text('Analiz Sonucu'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'OCR boş metin döndüğünde açık Türkçe uyarı gösterir',
+      (tester) async {
+        final fakeOcr = _FakeOcrService(rawTextToReturn: '   ');
+        await tester.pumpWidget(_buildTestApp(ocrService: fakeOcr));
+        await tester.pumpAndSettle();
+
+        final ocrCard = find.text('Etiket Fotoğrafı / Galeri');
+        await tester.scrollUntilVisible(ocrCard, 200);
+        await tester.ensureVisible(ocrCard);
+        await tester.pumpAndSettle();
+        await tester.tap(ocrCard);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Kamerayla Çek'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Fotoğrafta okunabilir metin bulunamadı'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Desteklenmeyen platformda (ör. Web) OCR kartı bilgilendirme gösterir',
+      (tester) async {
+        final fakeOcr = _FakeOcrService(supported: false);
+        await tester.pumpWidget(_buildTestApp(ocrService: fakeOcr));
+        await tester.pumpAndSettle();
+
+        final ocrCard = find.text('Etiket Fotoğrafı / Galeri');
+        await tester.scrollUntilVisible(ocrCard, 200);
+        await tester.ensureVisible(ocrCard);
+        await tester.pumpAndSettle();
+        await tester.tap(ocrCard);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Cihaz içi ML Kit OCR yalnızca Android/iOS'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Kamera izni reddedildiğinde OCR hata kartını gösterir',
+      (tester) async {
+        final fakeOcr = _FakeOcrService(
+          errorToThrow: const OcrException(
+            'Kamera izni verilmedi. Galeriden fotoğraf seçebilirsiniz.',
+          ),
+        );
+        await tester.pumpWidget(_buildTestApp(ocrService: fakeOcr));
+        await tester.pumpAndSettle();
+
+        final ocrCard = find.text('Etiket Fotoğrafı / Galeri');
+        await tester.scrollUntilVisible(ocrCard, 200);
+        await tester.ensureVisible(ocrCard);
+        await tester.pumpAndSettle();
+        await tester.tap(ocrCard);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Kamerayla Çek'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Kamera izni verilmedi'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
