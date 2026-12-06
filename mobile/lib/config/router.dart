@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/widgets/error_view.dart';
 import '../features/analysis/analysis_screen.dart';
 import '../features/label_input/label_input_screen.dart';
+import '../features/product/product_detail_screen.dart';
 import '../features/scan/scan_screen.dart';
 import '../features/shell/app_shell_screen.dart';
 import '../models/analysis_result.dart';
+import '../models/product.dart';
 
 /// Uygulamadaki tüm ekran yollarını tek yerde sabit olarak tanımlar.
 class AppRoutes {
@@ -13,16 +15,12 @@ class AppRoutes {
 
   static const String home = '/';
   static const String scan = '/scan';
+  static const String productDetail = '/product';
   static const String labelInput = '/label-input';
   static const String analysis = '/analysis';
 }
 
 /// İsimli rota geçişlerini yöneten merkezi yönlendirici.
-///
-/// Neden Flutter'ın yerleşik `Navigator` + `onGenerateRoute` yapısını seçtik?
-/// Uygulamamız yalnızca Android üzerinde çalışacak ve sade bir ekran yapısına
-/// sahip. Ekstra üçüncü parti paket eklemeden temiz, anlaşılır ve test
-/// edilebilir bir yönlendirme sağlar.
 class AppRouter {
   AppRouter._();
 
@@ -40,9 +38,32 @@ class AppRouter {
           builder: (_) => const ScanScreen(),
         );
 
+      case AppRoutes.productDetail:
+        if (settings.arguments is Product) {
+          final product = settings.arguments! as Product;
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => ProductDetailScreen(product: product),
+          );
+        }
+        return _notFoundRoute(
+          settings,
+          'Ürün bilgisi yüklenemedi (eksik parametre).',
+        );
+
       case AppRoutes.labelInput:
-        final startInPhotoMode =
-            settings.arguments is bool ? settings.arguments! as bool : false;
+        final args = settings.arguments;
+        if (args is LabelInputArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => LabelInputScreen(
+              startInPhotoMode: args.startInPhotoMode,
+              initialBarcode: args.initialBarcode,
+              initialProductName: args.initialProductName,
+            ),
+          );
+        }
+        final startInPhotoMode = args is bool ? args : false;
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => LabelInputScreen(startInPhotoMode: startInPhotoMode),

@@ -9,20 +9,23 @@ import 'features/history/history_view_model.dart';
 import 'features/home/backend_status_view_model.dart';
 import 'features/profile/profile_view_model.dart';
 import 'repositories/health_repository.dart';
+import 'repositories/product_repository.dart';
 
 /// Uygulamanın kök widget'ı.
 ///
-/// `MultiProvider`, `ApiClient` ve ViewModel'leri tüm ekranların
-/// erişebileceği şekilde widget ağacının en üstüne yerleştirir.
-/// Testlerde gerçek ağ çağrısı yapmamak için isteğe bağlı `healthRepository`
+/// `MultiProvider`, `ApiClient`, repository'ler ve ViewModel'leri tüm
+/// ekranların erişebileceği şekilde widget ağacının en üstüne yerleştirir.
+/// Testlerde gerçek ağ çağrısı yapmamak için isteğe bağlı repository'ler
 /// enjekte edilebilir.
 class FoodWiseApp extends StatelessWidget {
   const FoodWiseApp({
     super.key,
     this.healthRepository,
+    this.productRepository,
   });
 
   final HealthRepository? healthRepository;
+  final ProductRepository? productRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +38,10 @@ class FoodWiseApp extends StatelessWidget {
         ProxyProvider<ApiClient, HealthRepository>(
           update: (_, apiClient, _) =>
               healthRepository ?? HealthRepository(apiClient),
+        ),
+        ProxyProvider<ApiClient, ProductRepository>(
+          update: (_, apiClient, _) =>
+              productRepository ?? ProductRepository(apiClient),
         ),
         ChangeNotifierProvider<BackendStatusViewModel>(
           create: (context) => BackendStatusViewModel(

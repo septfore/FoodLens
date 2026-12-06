@@ -17,6 +17,16 @@ class Settings(BaseSettings):
     # Yerel geliştirmede Android emülatörü veya tarayıcı testleri için izinli kaynaklar.
     cors_allowed_origins: list[str] = ["*"]
 
+    # Open Food Facts API v2 ayarları (her istekte tanımlayıcı User-Agent zorunludur).
+    off_base_url: str = "https://world.openfoodfacts.org"
+    off_user_agent: str = (
+        "FoodWise/0.1.0 (Android university project; contact@foodwise.local)"
+    )
+    off_timeout_seconds: float = 8.0
+    off_cache_ttl_seconds: int = 3600
+    # OFF ürün okuma sınırı 15 istek/dk; güvenlik payı ile 12 istek/dk uyguluyoruz.
+    off_max_requests_per_minute: int = 12
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

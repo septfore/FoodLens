@@ -150,10 +150,14 @@ class ApiClient {
   }
 
   Map<String, dynamic> _handleResponse(http.Response response) {
-    final decoded = _tryDecodeJson(response.body);
+    // FastAPI `application/json` yanıtlarında `charset=utf-8` başlıkta yoksa
+    // `response.body` Latin-1 varsayımıyla Türkçe karakterleri bozabilir.
+    // Bu nedenle ham baytları her zaman doğrudan UTF-8 olarak çözüyoruz.
+    final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
+    final decoded = _tryDecodeJson(bodyText);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.trim().isEmpty) {
+      if (bodyText.trim().isEmpty) {
         return const <String, dynamic>{};
       }
       if (decoded is Map<String, dynamic>) {

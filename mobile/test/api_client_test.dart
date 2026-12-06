@@ -49,6 +49,24 @@ void main() {
       expect(health.version, '0.1.0');
     });
 
+    test('charset belirtilmeyen application/json yanıtında Türkçe UTF-8 korunur', () async {
+      final mockClient = MockClient((_) async {
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'name': 'İçeriksiz Çilekli Yoğurt'})),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final apiClient = ApiClient(
+        baseUrl: 'http://10.0.2.2:8000',
+        httpClient: mockClient,
+      );
+
+      final result = await apiClient.getJson('/v1/products/8690000000001');
+      expect(result['name'], 'İçeriksiz Çilekli Yoğurt');
+    });
+
     test('Standart backend 404 hata JSON\'unu ApiException\'a çevirir', () async {
       final mockClient = MockClient((_) async {
         return http.Response(

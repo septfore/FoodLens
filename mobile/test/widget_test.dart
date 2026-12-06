@@ -14,6 +14,7 @@ import 'package:foodwise/core/widgets/loading_view.dart';
 import 'package:foodwise/features/profile/profile_view_model.dart';
 import 'package:foodwise/models/enums.dart';
 import 'package:foodwise/repositories/health_repository.dart';
+import 'package:foodwise/repositories/product_repository.dart';
 
 /// Testlerde gerçek ağ çağrısı yapmadan başarılı `/v1/health` yanıtı döner.
 HealthRepository _okHealthRepository() {
@@ -30,6 +31,96 @@ HealthRepository _okHealthRepository() {
     );
   });
   return HealthRepository(
+    ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+  );
+}
+
+/// Bilinen, içeriksiz ve bulunamayan barkod senaryolarını simüle eder.
+ProductRepository _mockProductRepository() {
+  http.Response jsonBytes(Map<String, dynamic> data, int statusCode) {
+    return http.Response.bytes(
+      utf8.encode(jsonEncode(data)),
+      statusCode,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+
+  final mockClient = MockClient((request) async {
+    if (request.url.path.endsWith('/3017620422003')) {
+      return jsonBytes({
+        'barcode': '3017620422003',
+        'name': 'Nutella',
+        'brand': 'Ferrero',
+        'quantity': {'value': 400, 'unit': 'g', 'raw': '400 g'},
+        'ingredients_text': 'Şeker, bitkisel yağ, fındık (%13), kakao.',
+        'ingredients_lang': 'tr',
+        'declared_allergens': [
+          {
+            'code': 'nuts',
+            'label_tr': 'Sert Kabuklu Yemişler',
+            'type': 'contains',
+            'source': 'off_tags',
+          },
+        ],
+        'nutrition': [
+          {
+            'basis': 'per_100g',
+            'energy_kcal': 539,
+            'fat_g': 30.9,
+            'sugars_g': 56.3,
+            'protein_g': 6.3,
+            'salt_g': 0.1,
+          },
+        ],
+        'scores': {
+          'nutriscore_grade': 'E',
+          'nova_group': 4,
+          'source': 'open_food_facts',
+        },
+        'data_quality': {
+          'ingredients': 'sufficient',
+          'nutrition': 'sufficient',
+          'issues': <String>[],
+        },
+        'source': {
+          'type': 'open_food_facts',
+          'label_tr': 'Open Food Facts',
+          'verification': 'unverified',
+          'attribution': 'Veriler Open Food Facts katkıcılarına aittir (ODbL).',
+        },
+        'cached': false,
+      }, 200);
+    }
+    if (request.url.path.endsWith('/8690000000009')) {
+      return jsonBytes({
+        'barcode': '8690000000009',
+        'name': 'İçeriksiz Test Ürünü',
+        'ingredients_text': null,
+        'declared_allergens': <dynamic>[],
+        'nutrition': <dynamic>[],
+        'data_quality': {
+          'ingredients': 'insufficient',
+          'nutrition': 'insufficient',
+          'issues': ['İçerik listesi bulunmuyor.'],
+        },
+        'source': {
+          'type': 'open_food_facts',
+          'label_tr': 'Open Food Facts',
+          'verification': 'unverified',
+          'attribution': 'Veriler Open Food Facts katkıcılarına aittir (ODbL).',
+        },
+        'cached': false,
+      }, 200);
+    }
+    return jsonBytes({
+      'error': {
+        'code': 'PRODUCT_NOT_FOUND',
+        'message': 'Ürün Open Food Facts veritabanında bulunamadı.',
+        'suggested_action': 'SCAN_LABEL',
+      },
+    }, 404);
+  });
+  return ProductRepository(
     ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
   );
 }
@@ -244,31 +335,99 @@ void main() {
       },
     );
 
-    testWidgets('Barkod ekranı açılır ve örnek barkodla analize gider', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        FoodWiseApp(healthRepository: _okHealthRepository()),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Barkod ekranı bilinen ürünü açar, kaynak ve veri yeterliliği gösterir',
+      (tester) async {
+        await tester.pumpWidget(
+          FoodWiseApp(
+            healthRepository: _okHealthRepository(),
+            productRepository: _mockProductRepository(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
-      await tester.tap(find.text('Barkod Tara'));
-      await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
+        await tester.tap(find.text('Barkod Tara'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Manuel Barkod Girişi'), findsOneWidget);
+        final nutellaChip = find.text('3017620422003 (Nutella · 100g)');
+        await tester.ensureVisible(nutellaChip);
+        await tester.pumpAndSettle();
+        await tester.tap(nutellaChip);
+        await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('8690000000001 (Bisküvi)'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('8690000000001 (Bisküvi)'));
-      await tester.pumpAndSettle();
+        expect(find.text('Ürün Bilgisi'), findsOneWidget);
+        expect(find.text('Nutella'), findsOneWidget);
+        expect(
+          find.textContaining('Kaynak: Open Food Facts · Doğrulanmamış'),
+          findsOneWidget,
+        );
+        expect(find.text('İçerik: Veri yeterli'), findsOneWidget);
+      },
+    );
 
-      expect(find.text('Analiz Sonucu'), findsOneWidget);
-      expect(find.text('Kakaolu Bisküvi'), findsOneWidget);
-    });
+    testWidgets(
+      'Barkod bulunamadığında kullanıcıyı barkodu koruyarak etiket girişine yönlendirir',
+      (tester) async {
+        await tester.pumpWidget(
+          FoodWiseApp(
+            healthRepository: _okHealthRepository(),
+            productRepository: _mockProductRepository(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
+        await tester.tap(find.text('Barkod Tara'));
+        await tester.pumpAndSettle();
+
+        final notFoundChip = find.text('8699999999999 (Bulunamayan)');
+        await tester.ensureVisible(notFoundChip);
+        await tester.pumpAndSettle();
+        await tester.tap(notFoundChip);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ürün bulunamadı (8699999999999)'), findsOneWidget);
+        final enterLabelBtn = find.text('Bu Barkodla Etiket Gir');
+        await tester.ensureVisible(enterLabelBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(enterLabelBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Barkod korundu: 8699999999999'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'İçeriksiz üründe açık uyarı ve etiket fotoğrafı yönlendirmesi görünür',
+      (tester) async {
+        await tester.pumpWidget(
+          FoodWiseApp(
+            healthRepository: _okHealthRepository(),
+            productRepository: _mockProductRepository(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
+        await tester.tap(find.text('Barkod Tara'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextField).first,
+          '8690000000009',
+        );
+        await tester.tap(find.text('Open Food Facts\'te Sorgula'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('İçeriksiz Test Ürünü'), findsOneWidget);
+        expect(find.text('İçerik: Veri yetersiz'), findsOneWidget);
+        expect(
+          find.textContaining('Veri eksikliği ürünün güvenli olduğu anlamına gelmez'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('Geçmiş ekranı yükleniyor, hata ve boş durumlarını gösterir', (
       tester,

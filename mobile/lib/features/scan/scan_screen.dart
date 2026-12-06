@@ -2,23 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/router.dart';
-import '../history/history_view_model.dart';
+import '../../core/widgets/loading_view.dart';
+import '../../repositories/product_repository.dart';
+import '../label_input/label_input_screen.dart';
+import 'scan_view_model.dart';
 
-/// Barkod tarama ekranı (Aşama 1 navigasyon ve manuel giriş önizlemesi).
+/// Barkod sorgulama ekranı.
 ///
-/// Aşama 3'te buraya `mobile_scanner` ile kamera barkod okuyucu ve
-/// FastAPI / Open Food Facts sorgusu eklenecek.
-/// Manuel barkod girişi emülatörde kamerasız test için kalıcı özellik olacak.
-class ScanScreen extends StatefulWidget {
+/// Manuel barkod girişiyle doğrudan backend (`GET /v1/products/{barcode}`)
+/// üzerinden Open Food Facts verisini getirir. Ürün bulunamazsa barkodu
+/// koruyarak kullanıcıyı etiket fotoğrafı / manuel giriş ekranına yönlendirir.
+class ScanScreen extends StatelessWidget {
   const ScanScreen({super.key});
 
   @override
-  State<ScanScreen> createState() => _ScanScreenState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider<ScanViewModel>(
+      create: (context) => ScanViewModel(context.read<ProductRepository>()),
+      child: const _ScanScreenBody(),
+    );
+  }
 }
 
-class _ScanScreenState extends State<ScanScreen> {
+class _ScanScreenBody extends StatefulWidget {
+  const _ScanScreenBody();
+
+  @override
+  State<_ScanScreenBody> createState() => _ScanScreenBodyState();
+}
+
+class _ScanScreenBodyState extends State<_ScanScreenBody> {
   final TextEditingController _barcodeController = TextEditingController();
-  String? _validationError;
 
   @override
   void dispose() {
@@ -26,41 +40,23 @@ class _ScanScreenState extends State<ScanScreen> {
     super.dispose();
   }
 
-  void _lookupDemoBarcode(String rawCode) {
-    final code = rawCode.trim();
-    if (code.length < 8) {
-      setState(() {
-        _validationError = 'Lütfen en az 8 haneli geçerli bir barkod girin.';
-      });
-      return;
-    }
+  Future<void> _search(String rawBarcode) async {
+    final vm = context.read<ScanViewModel>();
+    final product = await vm.lookupBarcode(rawBarcode);
+    if (!mounted || product == null) return;
 
-    setState(() => _validationError = null);
+    await Navigator.of(context).pushNamed(
+      AppRoutes.productDetail,
+      arguments: product,
+    );
+  }
 
-    // Aşama 1: Sahte analiz listesinde barkod eşleşmesi arar.
-    final historyVm = context.read<HistoryViewModel>();
-    final match = historyVm.items
-        .where((item) => item.barcode == code)
-        .firstOrNull;
-
-    if (match != null) {
-      Navigator.of(context).pushNamed(AppRoutes.analysis, arguments: match);
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$code barkodu Aşama 1 örneklerinde yok. '
-          'Gerçek Open Food Facts sorgusu Aşama 3\'te eklenecek.',
-        ),
-        action: SnackBarAction(
-          label: 'Etiketi Gir',
-          onPressed: () => Navigator.of(context).pushNamed(
-            AppRoutes.labelInput,
-            arguments: true,
-          ),
-        ),
+  void _openLabelInput(String? barcode) {
+    Navigator.of(context).pushNamed(
+      AppRoutes.labelInput,
+      arguments: LabelInputArgs(
+        startInPhotoMode: true,
+        initialBarcode: barcode,
       ),
     );
   }
@@ -68,37 +64,41 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final vm = context.watch<ScanViewModel>();
+    final isLoading = vm.state == ScanLookupState.loading;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Barkod Tara')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Kamera önizleme alanı (Aşama 3'te mobile_scanner eklenecek)
+          // Kamera tarama alanı (mobile_scanner kurulduktan sonra buraya bağlanacak)
           Container(
-            height: 200,
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   Icons.qr_code_scanner,
-                  size: 56,
+                  size: 48,
                   color: theme.colorScheme.primary,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
-                  'Kamera barkod okuyucu Aşama 3\'te eklenecek',
-                  style: theme.textTheme.titleSmall,
-                  textAlign: TextAlign.center,
+                  'Canlı Kamera Barkod Okuyucu',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Şimdilik aşağıdan manuel barkod ile akışı deneyebilirsiniz.',
+                  'Kamera taraması `mobile_scanner` paketi indirildikten sonra '
+                  'bu alana eklenecek. Emülatörde veya hızlı testte aşağıdaki '
+                  'canlı barkod sorgusunu kullanabilirsiniz.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -110,7 +110,7 @@ class _ScanScreenState extends State<ScanScreen> {
           const SizedBox(height: 20),
 
           Text(
-            'Manuel Barkod Girişi',
+            'Barkod ile Canlı Sorgulama',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -118,28 +118,138 @@ class _ScanScreenState extends State<ScanScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _barcodeController,
+            enabled: !isLoading,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'Barkod numarası (ör. 8690000000001)',
-              errorText: _validationError,
+              labelText: 'Barkod numarası (ör. 3017620422003)',
               suffixIcon: IconButton(
                 tooltip: 'Sorgula',
-                onPressed: () => _lookupDemoBarcode(_barcodeController.text),
+                onPressed: isLoading
+                    ? null
+                    : () => _search(_barcodeController.text),
                 icon: const Icon(Icons.search),
               ),
             ),
-            onSubmitted: _lookupDemoBarcode,
+            onSubmitted: isLoading ? null : _search,
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: () => _lookupDemoBarcode(_barcodeController.text),
+            onPressed: isLoading
+                ? null
+                : () => _search(_barcodeController.text),
             icon: const Icon(Icons.search),
-            label: const Text('Ürünü Sorgula'),
+            label: const Text('Open Food Facts\'te Sorgula'),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
+          // Canlı durum alanı (yükleniyor / ürün bulunamadı / hata)
+          if (vm.state == ScanLookupState.loading)
+            const Card(
+              child: LoadingView(
+                message: 'Ürün bilgisi Open Food Facts\'ten sorgulanıyor...',
+              ),
+            )
+          else if (vm.state == ScanLookupState.notFound)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Ürün bulunamadı (${vm.lastBarcode})',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${vm.message ?? 'Bu barkod Open Food Facts\'te kayıtlı değil.'} '
+                      'Ürünün içindekiler etiketini fotoğraflayarak veya yazarak '
+                      'devam edebilirsiniz.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _openLabelInput(vm.lastBarcode),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: const Text('Bu Barkodla Etiket Gir'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (vm.state == ScanLookupState.error)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sorgu tamamlanamadı',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      vm.message ?? 'Bir hata oluştu.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (vm.suggestLabelScan)
+                          TextButton(
+                            onPressed: () => _openLabelInput(vm.lastBarcode),
+                            child: const Text('Etiket Gir'),
+                          ),
+                        FilledButton.tonal(
+                          onPressed: () => _search(_barcodeController.text),
+                          child: const Text('Tekrar Dene'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          const SizedBox(height: 20),
           Text(
-            'Örnek Barkodlar (Hızlı Test)',
+            'Gerçek Open Food Facts Test Barkodları',
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -149,31 +259,68 @@ class _ScanScreenState extends State<ScanScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              ActionChip(
-                label: const Text('8690000000001 (Bisküvi)'),
-                onPressed: () {
-                  _barcodeController.text = '8690000000001';
-                  _lookupDemoBarcode('8690000000001');
+              _QuickBarcodeChip(
+                label: '3017620422003 (Nutella · 100g)',
+                barcode: '3017620422003',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
                 },
               ),
-              ActionChip(
-                label: const Text('8690000000002 (Kefir)'),
-                onPressed: () {
-                  _barcodeController.text = '8690000000002';
-                  _lookupDemoBarcode('8690000000002');
+              _QuickBarcodeChip(
+                label: '5449000000996 (Coca-Cola · 100ml)',
+                barcode: '5449000000996',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
                 },
               ),
-              ActionChip(
-                label: const Text('8699999999999 (Bulunamayan)'),
-                onPressed: () {
-                  _barcodeController.text = '8699999999999';
-                  _lookupDemoBarcode('8699999999999');
+              _QuickBarcodeChip(
+                label: '8690504016502 (Türkiye ürünü)',
+                barcode: '8690504016502',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8699999999999 (Bulunamayan)',
+                barcode: '8699999999999',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
                 },
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _QuickBarcodeChip extends StatelessWidget {
+  const _QuickBarcodeChip({
+    required this.label,
+    required this.barcode,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final String barcode;
+  final bool enabled;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      label: Text(label),
+      onPressed: enabled ? () => onTap(barcode) : null,
     );
   }
 }

@@ -2,6 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/disclaimer_card.dart';
 
+/// `LabelInputScreen` açılırken barkod ve ürün adını taşıyan rota parametresi.
+class LabelInputArgs {
+  const LabelInputArgs({
+    this.startInPhotoMode = false,
+    this.initialBarcode,
+    this.initialProductName,
+  });
+
+  final bool startInPhotoMode;
+  final String? initialBarcode;
+  final String? initialProductName;
+}
+
 /// Etiket fotoğrafı (OCR sonrası) ve manuel içerik girişi için ortak ekran.
 ///
 /// Tasarım gereği OCR metni doğrudan analize gönderilmez; kullanıcı önce
@@ -11,18 +24,30 @@ class LabelInputScreen extends StatefulWidget {
   const LabelInputScreen({
     super.key,
     this.startInPhotoMode = false,
+    this.initialBarcode,
+    this.initialProductName,
   });
 
   final bool startInPhotoMode;
+  final String? initialBarcode;
+  final String? initialProductName;
 
   @override
   State<LabelInputScreen> createState() => _LabelInputScreenState();
 }
 
 class _LabelInputScreenState extends State<LabelInputScreen> {
-  final TextEditingController _nameController = TextEditingController();
+  late final TextEditingController _nameController;
   final TextEditingController _ingredientsController = TextEditingController();
   bool _confirmedByUser = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(
+      text: widget.initialProductName ?? '',
+    );
+  }
 
   @override
   void dispose() {
@@ -33,7 +58,9 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
 
   void _fillSampleOcrText() {
     setState(() {
-      _nameController.text = 'Örnek Yulaflı Bar';
+      if (_nameController.text.trim().isEmpty) {
+        _nameController.text = 'Örnek Yulaflı Bar';
+      }
       _ingredientsController.text =
           'Hurma ezmesi, yulaf ezmesi, badem (%12), kakao tozu, doğal aroma verici. '
           'Eser miktarda yer fıstığı ve süt içerebilir.';
@@ -57,6 +84,33 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.initialBarcode != null &&
+              widget.initialBarcode!.isNotEmpty) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.qr_code_2,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Barkod korundu: ${widget.initialBarcode}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
           if (widget.startInPhotoMode) ...[
             Card(
               child: Padding(
