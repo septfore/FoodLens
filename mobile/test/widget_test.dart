@@ -350,6 +350,8 @@ void main() {
         await tester.tap(find.text('Barkod Tara'));
         await tester.pumpAndSettle();
 
+        expect(find.text('Kamerayı Aç ve Barkod Tara'), findsOneWidget);
+
         final nutellaChip = find.text('3017620422003 (Nutella · 100g)');
         await tester.ensureVisible(nutellaChip);
         await tester.pumpAndSettle();

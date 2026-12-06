@@ -5,13 +5,15 @@ import '../../config/router.dart';
 import '../../core/widgets/loading_view.dart';
 import '../../repositories/product_repository.dart';
 import '../label_input/label_input_screen.dart';
+import 'barcode_camera_view.dart';
 import 'scan_view_model.dart';
 
-/// Barkod sorgulama ekranı.
+/// Barkod tarama ve manuel sorgulama ekranı.
 ///
-/// Manuel barkod girişiyle doğrudan backend (`GET /v1/products/{barcode}`)
-/// üzerinden Open Food Facts verisini getirir. Ürün bulunamazsa barkodu
-/// koruyarak kullanıcıyı etiket fotoğrafı / manuel giriş ekranına yönlendirir.
+/// Hem canlı kamera (`BarcodeCameraView` / `mobile_scanner`) hem de manuel
+/// barkod girişiyle doğrudan backend (`GET /v1/products/{barcode}`) üzerinden
+/// Open Food Facts verisini getirir. Ürün bulunamazsa barkodu koruyarak
+/// kullanıcıyı etiket fotoğrafı / manuel giriş ekranına yönlendirir.
 class ScanScreen extends StatelessWidget {
   const ScanScreen({super.key});
 
@@ -33,6 +35,7 @@ class _ScanScreenBody extends StatefulWidget {
 
 class _ScanScreenBodyState extends State<_ScanScreenBody> {
   final TextEditingController _barcodeController = TextEditingController();
+  bool _isCameraOpen = false;
 
   @override
   void dispose() {
@@ -49,6 +52,14 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
       AppRoutes.productDetail,
       arguments: product,
     );
+  }
+
+  void _handleCameraDetection(String barcode) {
+    setState(() {
+      _isCameraOpen = false;
+      _barcodeController.text = barcode;
+    });
+    _search(barcode);
   }
 
   void _openLabelInput(String? barcode) {
@@ -72,45 +83,59 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Kamera tarama alanı (mobile_scanner kurulduktan sonra buraya bağlanacak)
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
+          // 1. Canlı kamera tarama alanı (isteğe bağlı açılır/kapanır)
+          if (_isCameraOpen && !isLoading)
+            BarcodeCameraView(
+              onBarcodeDetected: _handleCameraDetection,
+              onClose: () => setState(() => _isCameraOpen = false),
+            )
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.qr_code_scanner,
+                      size: 48,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Kamera ile Barkod Tara',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ürün ambalajındaki EAN/UPC barkodunu cihaz kamerasıyla '
+                      'okutabilirsiniz.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: isLoading
+                          ? null
+                          : () {
+                              vm.reset();
+                              setState(() => _isCameraOpen = true);
+                            },
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: const Text('Kamerayı Aç ve Barkod Tara'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.qr_code_scanner,
-                  size: 48,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Canlı Kamera Barkod Okuyucu',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Kamera taraması `mobile_scanner` paketi indirildikten sonra '
-                  'bu alana eklenecek. Emülatörde veya hızlı testte aşağıdaki '
-                  'canlı barkod sorgusunu kullanabilirsiniz.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 20),
 
+          // 2. Manuel barkod girişi
           Text(
-            'Barkod ile Canlı Sorgulama',
+            'Manuel Barkod Girişi',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -133,7 +158,7 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
             onSubmitted: isLoading ? null : _search,
           ),
           const SizedBox(height: 12),
-          FilledButton.icon(
+          FilledButton.tonalIcon(
             onPressed: isLoading
                 ? null
                 : () => _search(_barcodeController.text),
@@ -142,7 +167,7 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
           ),
           const SizedBox(height: 16),
 
-          // Canlı durum alanı (yükleniyor / ürün bulunamadı / hata)
+          // 3. Canlı durum alanı (yükleniyor / ürün bulunamadı / hata)
           if (vm.state == ScanLookupState.loading)
             const Card(
               child: LoadingView(
