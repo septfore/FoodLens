@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_exception.dart';
@@ -115,20 +116,29 @@ class ApiClient {
     http.Response response;
     try {
       response = await request().timeout(timeout);
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
+      if (kDebugMode) {
+        debugPrint('ApiClient timeout ($_baseUrl): $e');
+      }
       throw const ApiException(
         type: ApiErrorType.timeout,
         code: 'TIMEOUT',
         message: 'Sunucu zamanında yanıt vermedi. Lütfen tekrar deneyin.',
       );
-    } on SocketException {
+    } on SocketException catch (e) {
+      if (kDebugMode) {
+        debugPrint('ApiClient socket error ($_baseUrl): $e');
+      }
       throw const ApiException(
         type: ApiErrorType.network,
         code: 'NETWORK_ERROR',
         message:
             'Sunucuya ulaşılamadı. Backend çalışıyor mu ve bağlantınız açık mı kontrol edin.',
       );
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      if (kDebugMode) {
+        debugPrint('ApiClient HTTP client error ($_baseUrl): $e');
+      }
       throw const ApiException(
         type: ApiErrorType.network,
         code: 'CLIENT_ERROR',

@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:foodwise/config/env.dart';
 import 'package:foodwise/core/api_client.dart';
 import 'package:foodwise/core/api_exception.dart';
 import 'package:foodwise/repositories/health_repository.dart';
@@ -136,6 +138,40 @@ void main() {
               .having((e) => e.type, 'type', ApiErrorType.server)
               .having((e) => e.statusCode, 'statusCode', 500),
         ),
+      );
+    });
+  });
+
+  group('AppEnv platform URL çözümleme testleri', () {
+    test('Android için 10.0.2.2, Web ve Windows için 127.0.0.1 döner', () {
+      expect(
+        AppEnv.resolveApiBaseUrl(
+          isWeb: false,
+          platform: TargetPlatform.android,
+        ),
+        'http://10.0.2.2:8000',
+      );
+      expect(
+        AppEnv.resolveApiBaseUrl(
+          isWeb: true,
+          platform: TargetPlatform.android,
+        ),
+        'http://127.0.0.1:8000',
+      );
+      expect(
+        AppEnv.resolveApiBaseUrl(
+          isWeb: false,
+          platform: TargetPlatform.windows,
+        ),
+        'http://127.0.0.1:8000',
+      );
+      expect(
+        AppEnv.resolveApiBaseUrl(
+          overrideUrl: 'http://192.168.1.50:8000',
+          isWeb: false,
+          platform: TargetPlatform.android,
+        ),
+        'http://192.168.1.50:8000',
       );
     });
   });

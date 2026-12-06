@@ -28,3 +28,13 @@ def test_unknown_route_returns_standard_error_format() -> None:
     assert body["error"]["code"] == "NOT_FOUND"
     assert body["error"]["message"]
     assert body["error"]["suggested_action"] is None
+
+
+def test_health_allows_local_web_cors_origin() -> None:
+    response = client.get(
+        "/v1/health",
+        headers={"Origin": "http://localhost:51234"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == "*"
