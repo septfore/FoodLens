@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/widgets/data_quality_badge.dart';
 import '../../core/widgets/disclaimer_card.dart';
+import '../../core/widgets/rename_analysis_dialog.dart';
 import '../../core/widgets/source_chip.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
+import '../history/history_view_model.dart';
 
 /// Tek bir ürün analizinin ayrıntılı sonuç ekranı.
 ///
@@ -25,18 +28,38 @@ class AnalysisScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final historyVm = context.watch<HistoryViewModel>();
+    final savedMatch = historyVm.findById(analysis.id);
+    final current = savedMatch ?? analysis;
+    final isSavedInHistory = savedMatch != null;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Analiz Sonucu'),
+        actions: [
+          if (isSavedInHistory)
+            IconButton(
+              tooltip: 'Ürün adını düzenle',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () =>
+                  _showRenameDialog(context, historyVm, current),
+            ),
+          if (isSavedInHistory)
+            IconButton(
+              tooltip: 'Geçmişten sil',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () =>
+                  _confirmDeleteFromHistory(context, historyVm, current),
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           // 1. Genel durum başlığı
           StatusBanner(
-            status: analysis.overallStatus,
-            subtitle: _statusSubtitle(analysis),
+            status: current.overallStatus,
+            subtitle: _statusSubtitle(current),
           ),
           const SizedBox(height: 16),
 
@@ -48,7 +71,7 @@ class AnalysisScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    analysis.productName,
+                    current.productName,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -272,7 +295,23 @@ class AnalysisScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 9. Atıf, kural sürümü ve tıbbi uyarı
+          // 9. Atıf, yapay zekâ / kural sürümü, anlık görüntü zamanı ve tıbbi uyarı
+          Text(
+            'Kayıt zamanı: ${analysis.createdAtTr} · ${analysis.inputType.labelTr}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (analysis.aiInfo != null) ...[
+            Text(
+              analysis.aiInfo!.labelTr,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           if (analysis.rulesVersion != null) ...[
             Text(
               'Deterministik kural motoru · Sözlük sürümü: ${analysis.rulesVersion}',
@@ -295,6 +334,57 @@ class AnalysisScreen extends StatelessWidget {
           DisclaimerCard(text: analysis.disclaimerTr),
         ],
       ),
+    );
+  }
+
+  Future<void> _showRenameDialog(
+    BuildContext context,
+    HistoryViewModel historyVm,
+    AnalysisResult current,
+  ) async {
+    final updated = await showRenameAnalysisDialog(
+      context,
+      initialName: current.productName,
+    );
+    if (updated != null && updated.isNotEmpty) {
+      await historyVm.renameById(current.id, updated);
+    }
+  }
+
+  Future<void> _confirmDeleteFromHistory(
+    BuildContext context,
+    HistoryViewModel historyVm,
+    AnalysisResult current,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Analizi geçmişten sil?'),
+        content: Text(
+          '"${current.productName}" kaydı cihazdaki analiz geçmişinizden '
+          'kaldırılacaktır.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await historyVm.removeById(current.id);
+    if (!context.mounted) return;
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${current.productName}" geçmişten silindi.')),
     );
   }
 
@@ -408,9 +498,13 @@ class _IngredientTile extends StatelessWidget {
         children: [
           if (item.functionCategoryTr != null)
             Text(
-              item.functionCategoryTr!,
+              item.isAiAssisted
+                  ? '${item.functionCategoryTr!} · Yapay zekâ eşleştirmesi'
+                  : item.functionCategoryTr!,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.primary,
+                color: item.isAiAssisted
+                    ? theme.colorScheme.tertiary
+                    : theme.colorScheme.primary,
               ),
             ),
           if (item.explanationTr != null) Text(item.explanationTr!),

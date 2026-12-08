@@ -20,8 +20,8 @@ lactose_free_milk,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun 
 milk_powder,milk,contains,Süt tozu süt proteini içerir.,TGK_Etiketleme_Ek1
 milk_powder,lactose,contains,Süt tozu laktoz içerir.,TGK_Etiketleme_Ek1
 milk_powder,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
-whey_powder,milk,contains,Peynir altı suyu tozu süt kaynaklıdır.,TGK_Etiketleme_Ek1
-whey_powder,lactose,contains,Peynir altı suyu tozu yüksek oranda laktoz içerir.,TGK_Etiketleme_Ek1
+whey_powder,milk,contains,Peynir altı suyu (whey) süt kaynaklıdır.,TGK_Etiketleme_Ek1
+whey_powder,lactose,contains,Peynir altı suyu (whey) laktoz içerir.,TGK_Etiketleme_Ek1
 whey_powder,vegan,contains,Hayvansal süt ürünü vegan beslenmeye uygun değildir.,Curated_Dict
 casein,milk,contains,Kazein süt proteinidir.,TGK_Etiketleme_Ek1
 casein,vegan,contains,Hayvansal süt proteini vegan beslenmeye uygun değildir.,Curated_Dict

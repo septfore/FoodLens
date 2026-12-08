@@ -11,6 +11,7 @@ import 'features/profile/profile_view_model.dart';
 import 'repositories/analysis_repository.dart';
 import 'repositories/health_repository.dart';
 import 'repositories/product_repository.dart';
+import 'services/local_history_storage.dart';
 import 'services/local_profile_storage.dart';
 import 'services/ocr_service.dart';
 import 'services/profile_photo_picker.dart';
@@ -24,6 +25,8 @@ class FoodWiseApp extends StatelessWidget {
   const FoodWiseApp({
     super.key,
     this.profileStorage,
+    this.historyStorage,
+    this.historyPageSize = HistoryViewModel.defaultPageSize,
     this.healthRepository,
     this.productRepository,
     this.analysisRepository,
@@ -32,6 +35,8 @@ class FoodWiseApp extends StatelessWidget {
   });
 
   final LocalProfileStorage? profileStorage;
+  final LocalHistoryStorage? historyStorage;
+  final int historyPageSize;
   final HealthRepository? healthRepository;
   final ProductRepository? productRepository;
   final AnalysisRepository? analysisRepository;
@@ -79,7 +84,12 @@ class FoodWiseApp extends StatelessWidget {
             storage: profileStorage ?? SharedPreferencesProfileStorage(),
           ),
         ),
-        ChangeNotifierProvider(create: (_) => HistoryViewModel()),
+        ChangeNotifierProvider<HistoryViewModel>(
+          create: (_) => HistoryViewModel(
+            storage: historyStorage ?? SharedPreferencesHistoryStorage(),
+            pageSize: historyPageSize,
+          ),
+        ),
       ],
       child: MaterialApp(
         title: 'FoodWise',

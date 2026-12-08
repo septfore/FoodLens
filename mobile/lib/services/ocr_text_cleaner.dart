@@ -9,6 +9,7 @@ class OcrCleanedText {
     required this.suggestedText,
     required this.foundIngredientsHeader,
     required this.suspiciousHints,
+    this.suggestedProductName,
   });
 
   /// Tüm fotoğraftan okunup satır sonları düzeltilmiş ham metin.
@@ -23,6 +24,10 @@ class OcrCleanedText {
 
   /// Kullanıcıyı etiketle karşılaştırmaya teşvik eden olası OCR kalite notları.
   final List<String> suspiciousHints;
+
+  /// Fotoğrafta "İçindekiler" başlığının üstünde ürün başlığı yakalandıysa
+  /// önerilen ürün adı (kullanıcı onay ekranında düzenleyebilir).
+  final String? suggestedProductName;
 
   bool get isEmpty => suggestedText.trim().isEmpty;
 }
@@ -83,20 +88,28 @@ class OcrTextCleaner {
     }
 
     final mergedLines = _joinHyphenatedLines(normalizedLines);
-    final rawCleanedText = _collapseInlineWhitespace(mergedLines.join(' '));
+    final rawCleanedText = _normalizeOcrPercentages(
+      _collapseInlineWhitespace(mergedLines.join(' ')),
+    );
 
     final extracted = _extractIngredientsAndAllergens(mergedLines);
-    final suggestedText = _collapseInlineWhitespace(
-      extracted.foundHeader ? extracted.lines.join(' ') : rawCleanedText,
+    final suggestedText = _normalizeOcrPercentages(
+      _collapseInlineWhitespace(
+        extracted.foundHeader ? extracted.lines.join(' ') : rawCleanedText,
+      ),
     );
 
     final hints = _detectQualityHints(suggestedText);
+    final suggestedProductName = extracted.foundHeader && extracted.startLine != null
+        ? _extractSuggestedProductName(mergedLines, extracted.startLine!)
+        : null;
 
     return OcrCleanedText(
       rawCleanedText: rawCleanedText,
       suggestedText: suggestedText,
       foundIngredientsHeader: extracted.foundHeader,
       suspiciousHints: hints,
+      suggestedProductName: suggestedProductName,
     );
   }
 
@@ -199,7 +212,76 @@ class OcrTextCleaner {
       }
     }
 
-    return _ExtractionResult(foundHeader: true, lines: collected);
+    return _ExtractionResult(
+      foundHeader: true,
+      lines: collected,
+      startLine: startLine,
+    );
+  }
+
+  /// "İçindekiler" başlığının üstündeki satırlardan olası ürün adını çıkarır.
+  static String? _extractSuggestedProductName(
+    List<String> lines,
+    int headerLineIndex,
+  ) {
+    for (var i = 0; i < headerLineIndex; i++) {
+      final candidate = _collapseInlineWhitespace(lines[i]);
+      if (candidate.length < 3 || candidate.length > 60) continue;
+      if (!RegExp(r'[A-Za-zÇĞİÖŞÜçğıöşü]{2,}').hasMatch(candidate)) continue;
+      if (candidate.split(',').length >= 3) continue;
+
+      final folded = _foldTurkish(candidate);
+      if (_isStopSection(folded) || _containsAllergenCue(folded)) continue;
+      if (RegExp(r'(www\.|https?://|@|\b0?850\b|\b444\b|\+90)').hasMatch(folded)) {
+        continue;
+      }
+      if (RegExp(r'^\d[\d\s.,/-]*\s*(g|gr|kg|ml|l|lt|kcal|kj|e)?$').hasMatch(folded)) {
+        continue;
+      }
+      // Pazarlama sloganı gibi uzun ünlem cümlelerini atla (ilk satır hariç veya kısa değilse)
+      if (candidate.endsWith('!') && candidate.split(' ').length >= 4) {
+        continue;
+      }
+
+      return _formatTurkishTitleIfAllCaps(candidate);
+    }
+    return null;
+  }
+
+  /// Tümü büyük harf olan Türkçe başlığı (`ÇITIR KAKAOLU BİSKÜVİ`)
+  /// okunaklı başlık biçimine (`Çıtır Kakaolu Bisküvi`) çevirir.
+  static String _formatTurkishTitleIfAllCaps(String input) {
+    final hasLowercase = RegExp(r'[a-zçğıöşü]').hasMatch(input);
+    if (hasLowercase) return input;
+
+    final words = input.split(' ');
+    final formatted = <String>[];
+    for (final word in words) {
+      if (word.isEmpty) continue;
+      final first = word[0];
+      final rest = word.length > 1 ? _toTurkishLower(word.substring(1)) : '';
+      formatted.add('$first$rest');
+    }
+    return formatted.join(' ');
+  }
+
+  static String _toTurkishLower(String input) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (ch == '\u0307') continue;
+      buffer.write(switch (ch) {
+        'İ' => 'i',
+        'I' => 'ı',
+        'Ç' => 'ç',
+        'Ğ' => 'ğ',
+        'Ö' => 'ö',
+        'Ş' => 'ş',
+        'Ü' => 'ü',
+        _ => ch.toLowerCase(),
+      });
+    }
+    return buffer.toString();
   }
 
   static bool _isStopSection(String foldedLine) {
@@ -222,6 +304,35 @@ class OcrTextCleaner {
         .replaceAll(RegExp(r'\s+'), ' ')
         .replaceAll(RegExp(r'\s+([,.;:])'), r'$1')
         .trim();
+  }
+
+  /// ML Kit'in küçük/kıvrımlı etiketlerde sık bozduğu yüzde işaretlerini
+  /// (`o/o65`, `°/o65`, `‰65`, `(Yo65)`) okunaklı `%65` biçimine düzeltir.
+  static String _normalizeOcrPercentages(String input) {
+    if (input.isEmpty) return input;
+    var result = input;
+    // Örn: "o/o65", "0/0 65", "°/o65", "‰65" -> "%65"
+    result = result.replaceAllMapped(
+      RegExp(
+        r'(?:(?<![A-Za-z0-9])(?:o/o|0/0|°/o|º/o)|‰)\s*(\d+(?:[.,]\d+)?)',
+        caseSensitive: false,
+      ),
+      (m) => '%${m.group(1)}',
+    );
+    // Örn: "65 o/o", "65°/o" -> "65%"
+    result = result.replaceAllMapped(
+      RegExp(
+        r'(\d+(?:[.,]\d+)?)\s*(?:(?:o/o|0/0|°/o|º/o)(?![A-Za-z0-9])|‰)',
+        caseSensitive: false,
+      ),
+      (m) => '${m.group(1)}%',
+    );
+    // Örn: "(Yo65)", "(9o65)" -> "(%65)"
+    result = result.replaceAllMapped(
+      RegExp(r'\(\s*(?:Yo|9o)\s*(\d{1,2}(?:[.,]\d+)?)\s*\)'),
+      (m) => '(%${m.group(1)})',
+    );
+    return result;
   }
 
   static List<String> _detectQualityHints(String text) {
@@ -297,8 +408,10 @@ class _ExtractionResult {
   const _ExtractionResult({
     required this.foundHeader,
     required this.lines,
+    this.startLine,
   });
 
   final bool foundHeader;
   final List<String> lines;
+  final int? startLine;
 }

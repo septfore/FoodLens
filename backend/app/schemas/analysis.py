@@ -61,6 +61,8 @@ class AnalyzedIngredientOut(BaseModel):
 class AiMetaOut(BaseModel):
     status: AiStatusKind
     reason: str
+    model: str | None = None
+    cached: bool = False
 
 
 class AnalysisResponse(BaseModel):

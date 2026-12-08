@@ -25,8 +25,11 @@ class _AppShellScreenState extends State<AppShellScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(onOpenProfileTab: () => _selectTab(2)),
-      const HistoryScreen(),
+      HomeScreen(
+        onOpenProfileTab: () => _selectTab(2),
+        onOpenHistoryTab: () => _selectTab(1),
+      ),
+      HistoryScreen(onStartAnalysis: () => _selectTab(0)),
       const ProfileScreen(),
     ];
 

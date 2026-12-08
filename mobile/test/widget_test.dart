@@ -13,12 +13,15 @@ import 'package:foodwise/core/widgets/empty_view.dart';
 import 'package:foodwise/core/widgets/error_view.dart';
 import 'package:foodwise/core/widgets/loading_view.dart';
 import 'package:foodwise/data/mock_data.dart';
+import 'package:foodwise/features/history/history_view_model.dart';
 import 'package:foodwise/features/profile/profile_view_model.dart';
+import 'package:foodwise/models/analysis_result.dart';
 import 'package:foodwise/models/enums.dart';
 import 'package:foodwise/models/local_profile.dart';
 import 'package:foodwise/repositories/analysis_repository.dart';
 import 'package:foodwise/repositories/health_repository.dart';
 import 'package:foodwise/repositories/product_repository.dart';
+import 'package:foodwise/services/local_history_storage.dart';
 import 'package:foodwise/services/local_profile_storage.dart';
 import 'package:foodwise/services/ocr_service.dart';
 import 'package:foodwise/services/ocr_text_cleaner.dart';
@@ -237,6 +240,8 @@ class _FakeOcrService implements OcrService {
 
 Widget _buildTestApp({
   bool onboardingCompleted = true,
+  LocalHistoryStorage? historyStorage,
+  int historyPageSize = HistoryViewModel.defaultPageSize,
   HealthRepository? healthRepository,
   ProductRepository? productRepository,
   AnalysisRepository? analysisRepository,
@@ -246,6 +251,8 @@ Widget _buildTestApp({
     profileStorage: InMemoryProfileStorage(
       initial: onboardingCompleted ? _completedProfile() : LocalProfile.empty(),
     ),
+    historyStorage: historyStorage ?? InMemoryHistoryStorage(),
+    historyPageSize: historyPageSize,
     healthRepository: healthRepository ?? _okHealthRepository(),
     productRepository: productRepository ?? _mockProductRepository(),
     analysisRepository: analysisRepository ?? _mockAnalysisRepository(),
@@ -885,5 +892,113 @@ void main() {
         );
       },
     );
+  });
+
+  group('Aşama 7 Gemini durum ve yapay zekâ eşleştirme gösterimi testleri', () {
+    test('AnalysisResult.fromJson AI bilgisini ve match_method alanını ayrıştırır', () {
+      final result = AnalysisResult.fromJson({
+        'analysis_id': 'ai-1',
+        'product_name': 'Örnek Ürün',
+        'input_type': 'label_photo',
+        'overall_status': 'UNCERTAIN',
+        'restriction_findings': <dynamic>[],
+        'ingredients': [
+          {
+            'raw_text': 'özel yağ özütü',
+            'canonical_key': 'sunflower_oil',
+            'recognized': true,
+            'function_category_tr': 'Bitkisel yağ',
+            'explanation_tr': 'Ayçiçeği tohumundan elde edilen bitkisel yağ.',
+            'match_method': 'ai',
+          },
+        ],
+        'unknown_ingredients': <String>[],
+        'has_cross_contamination_info': false,
+        'nutrition': <dynamic>[],
+        'data_quality': {
+          'ingredients': 'partial',
+          'nutrition': 'insufficient',
+          'issues': <String>[],
+        },
+        'source': {
+          'type': 'user_label',
+          'label_tr': 'Etiket Fotoğrafı (Onaylı Metin)',
+          'verification': 'unverified',
+        },
+        'ai': {
+          'status': 'used',
+          'reason': 'gemini_cache_hit',
+          'model': 'gemini-2.5-flash',
+          'cached': true,
+        },
+        'rules_version': '2026.12.2',
+        'created_at_utc': '2026-12-08T01:00:00Z',
+        'disclaimer_tr': 'Tıbbi tavsiye değildir.',
+      });
+
+      expect(result.aiInfo, isNotNull);
+      expect(result.aiInfo!.status, 'used');
+      expect(result.aiInfo!.cached, isTrue);
+      expect(result.aiInfo!.labelTr, contains('önbellekten'));
+      expect(result.ingredients.single.isAiAssisted, isTrue);
+    });
+  });
+
+  group('Aşama 8 kalıcı analiz geçmişi widget testleri', () {
+    testWidgets('Boş geçmiş ekranı doğru mesajı gösterir ve örnek yükleme çalışır', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Geçmiş'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Henüz kayıtlı analiz yok'), findsOneWidget);
+      await tester.tap(find.text('Örnek Verilerle Dene'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Analiz Geçmişi (4)'), findsOneWidget);
+      expect(find.text('Kakaolu Bisküvi'), findsOneWidget);
+    });
+
+    testWidgets('Sayfalama, silme ve Geri Al geçmiş ekranında çalışır', (
+      tester,
+    ) async {
+      final storage = InMemoryHistoryStorage(
+        initial: MockData.initialAnalyses(),
+      );
+      await tester.pumpWidget(
+        _buildTestApp(historyStorage: storage, historyPageSize: 2),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Geçmiş'));
+      await tester.pumpAndSettle();
+
+      // İlk sayfada 2 kayıt görünür, 2 kayıt daha butonu vardır
+      expect(find.text('Daha Fazla Göster (2 kayıt daha)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Daha Fazla Göster (2 kayıt daha)'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Daha Fazla Göster (2 kayıt daha)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sade Pirinç Patlağı'), findsOneWidget);
+
+      // İlk kaydı sil ve Geri Al ile geri getir
+      final deleteBtn = find.byTooltip('Geçmişten sil').first;
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Analiz Geçmişi (3)'), findsOneWidget);
+      expect(find.text('Geri Al'), findsOneWidget);
+
+      await tester.tap(find.text('Geri Al'));
+      await tester.pumpAndSettle();
+      expect(find.text('Analiz Geçmişi (4)'), findsOneWidget);
+    });
   });
 }

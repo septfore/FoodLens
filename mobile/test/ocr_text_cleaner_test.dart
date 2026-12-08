@@ -34,6 +34,7 @@ Eser miktarda fındık, süt ve susam içerebilir.
         final cleaned = OcrTextCleaner.clean(raw);
 
         expect(cleaned.foundIngredientsHeader, isTrue);
+        expect(cleaned.suggestedProductName, 'Çıtır Kakaolu Bisküvi');
         expect(cleaned.suggestedText, startsWith('İÇİNDEKİLER:'));
         expect(cleaned.suggestedText, isNot(contains('Günün her saatinde')));
         expect(cleaned.suggestedText, isNot(contains('Enerji: 480 kcal')));
@@ -86,6 +87,16 @@ May contain traces of peanuts.
       expect(cleaned.isEmpty, isTrue);
       expect(cleaned.suggestedText, isEmpty);
       expect(cleaned.foundIngredientsHeader, isFalse);
+    });
+
+    test('OCR kaynaklı bozuk yüzde işaretlerini (%65 vb.) düzeltir', () {
+      const raw =
+          'İçindekiler: Buğday unu (Yo65), kakao (o/o4), fındık (12 °/o), tuz.';
+      final cleaned = OcrTextCleaner.clean(raw);
+
+      expect(cleaned.suggestedText, contains('(%65)'));
+      expect(cleaned.suggestedText, contains('(%4)'));
+      expect(cleaned.suggestedText, contains('(12%)'));
     });
   });
 }

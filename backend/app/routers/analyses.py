@@ -9,10 +9,12 @@ kullanılır ve sunucuda kaydedilmez.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import lru_cache
 import uuid
 
 from fastapi import APIRouter, Depends
 
+from app.config import get_settings
 from app.errors import AppError
 from app.routers.products import get_off_client
 from app.schemas.analysis import (
@@ -28,15 +30,113 @@ from app.schemas.product import (
     ProductDataQuality,
     ProductSourceInfo,
 )
+from app.services.ai_validator import (
+    merge_ai_into_evaluation,
+    validate_gemini_output,
+)
 from app.services.dictionary_loader import (
     RULES_VERSION,
     IngredientDictionary,
     get_ingredient_dictionary,
 )
+from app.services.gemini_client import GeminiClient
 from app.services.off_client import OpenFoodFactsClient
-from app.services.rule_engine import evaluate_product_ingredients
+from app.services.rule_engine import EngineEvaluation, evaluate_product_ingredients
 
 router = APIRouter(prefix="/v1/analyses", tags=["Analiz"])
+
+
+@lru_cache(maxsize=1)
+def get_gemini_client() -> GeminiClient:
+    """FastAPI bağımlılığı: önbellekli Gemini istemcisi."""
+    return GeminiClient(get_settings())
+
+
+def _should_invoke_gemini(
+    *,
+    input_type: str,
+    ingredients_text: str | None,
+    deterministic: EngineEvaluation,
+) -> tuple[bool, str]:
+    """Gemini'nin yalnızca gerçekten ihtiyaç duyulduğunda çağrılmasını belirler."""
+    if not ingredients_text or not ingredients_text.strip():
+        return False, "empty_ingredients_text"
+    if deterministic.unknown_ingredients:
+        return True, "unknown_ingredients_present"
+    if not deterministic.ingredients:
+        return True, "no_deterministic_segments"
+    if (
+        input_type == "label_photo"
+        and len(deterministic.ingredients) == 1
+        and len(ingredients_text.strip()) > 60
+    ):
+        return True, "unsplit_ocr_block"
+    return False, "deterministic_parse_complete"
+
+
+async def _maybe_enhance_with_gemini(
+    *,
+    input_type: str,
+    ingredients_text: str | None,
+    deterministic: EngineEvaluation,
+    restrictions,
+    dictionary: IngredientDictionary,
+    gemini_client: GeminiClient,
+) -> tuple[EngineEvaluation, AiMetaOut]:
+    should_call, skip_reason = _should_invoke_gemini(
+        input_type=input_type,
+        ingredients_text=ingredients_text,
+        deterministic=deterministic,
+    )
+    if not should_call or not ingredients_text:
+        return deterministic, AiMetaOut(status="skipped", reason=skip_reason)
+
+    canonical_catalog = [
+        (key, entry.name_tr)
+        for key, entry in sorted(dictionary.ingredients.items())
+    ]
+    ai_res = await gemini_client.parse_ingredients(
+        ingredients_text=ingredients_text,
+        canonical_catalog=canonical_catalog,
+    )
+    if ai_res.status != "used" or ai_res.output is None:
+        return deterministic, AiMetaOut(
+            status=ai_res.status,  # type: ignore[arg-type]
+            reason=ai_res.reason,
+            model=ai_res.model,
+            cached=ai_res.cached,
+        )
+
+    validated = validate_gemini_output(
+        ai_output=ai_res.output,
+        original_input=ingredients_text,
+        dictionary=dictionary,
+    )
+    if (
+        not validated.accepted_ingredients
+        and not validated.accepted_trace_statements
+        and not validated.accepted_unreadable_segments
+        and validated.rejected_ungrounded_count > 0
+    ):
+        return deterministic, AiMetaOut(
+            status="failed",
+            reason="gemini_ungrounded_output",
+            model=ai_res.model,
+            cached=ai_res.cached,
+        )
+
+    merged = merge_ai_into_evaluation(
+        deterministic=deterministic,
+        validated_ai=validated,
+        restrictions=restrictions,
+        dictionary=dictionary,
+    )
+    return merged, AiMetaOut(
+        status="used",
+        reason=ai_res.reason,
+        model=ai_res.model,
+        cached=ai_res.cached,
+    )
 
 DEFAULT_DISCLAIMER_TR = (
     "Bu değerlendirme ürün etiketi verisine dayanır, tıbbi teşhis veya "
@@ -54,6 +154,7 @@ async def create_analysis(
     body: AnalysisRequest,
     off_client: OpenFoodFactsClient = Depends(get_off_client),
     dictionary: IngredientDictionary = Depends(get_ingredient_dictionary),
+    gemini_client: GeminiClient = Depends(get_gemini_client),
 ) -> AnalysisResponse:
     now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     analysis_id = str(uuid.uuid4())
@@ -67,7 +168,7 @@ async def create_analysis(
             )
 
         product = await off_client.fetch_product(body.barcode)
-        evaluation = evaluate_product_ingredients(
+        deterministic = evaluate_product_ingredients(
             ingredients_text=product.ingredients_text,
             restrictions=body.restrictions,
             dictionary=dictionary,
@@ -75,12 +176,25 @@ async def create_analysis(
             text_confirmed_by_user=True,
             source_text_label_tr="Open Food Facts etiket metni",
         )
+        evaluation, ai_meta = await _maybe_enhance_with_gemini(
+            input_type="barcode",
+            ingredients_text=product.ingredients_text,
+            deterministic=deterministic,
+            restrictions=body.restrictions,
+            dictionary=dictionary,
+            gemini_client=gemini_client,
+        )
 
         merged_issues = _dedupe_preserve_order(
             [*product.data_quality.issues, *evaluation.quality_issues]
         )
         ingredient_quality = product.data_quality.ingredients
-        if evaluation.unknown_ingredients and ingredient_quality == "sufficient":
+        has_ai_only_match = any(
+            ing.match_method == "ai" for ing in evaluation.ingredients
+        )
+        if (
+            evaluation.unknown_ingredients or has_ai_only_match
+        ) and ingredient_quality == "sufficient":
             ingredient_quality = "partial"
 
         data_quality = ProductDataQuality(
@@ -96,6 +210,7 @@ async def create_analysis(
             barcode=product.barcode,
             input_type="barcode",
             evaluation=evaluation,
+            ai_meta=ai_meta,
             nutrition=product.nutrition,
             scores=product.scores,
             data_quality=data_quality,
@@ -119,7 +234,7 @@ async def create_analysis(
         else "Manuel Giriş"
     )
 
-    evaluation = evaluate_product_ingredients(
+    deterministic = evaluate_product_ingredients(
         ingredients_text=body.ingredients_text,
         restrictions=body.restrictions,
         dictionary=dictionary,
@@ -127,11 +242,26 @@ async def create_analysis(
         text_confirmed_by_user=body.text_confirmed_by_user,
         source_text_label_tr=source_label,
     )
+    evaluation, ai_meta = await _maybe_enhance_with_gemini(
+        input_type=body.input_type,
+        ingredients_text=body.ingredients_text,
+        deterministic=deterministic,
+        restrictions=body.restrictions,
+        dictionary=dictionary,
+        gemini_client=gemini_client,
+    )
 
+    has_ai_only_match = any(
+        ing.match_method == "ai" for ing in evaluation.ingredients
+    )
     ingredient_quality: DataQualityLevel
     if not evaluation.ingredients:
         ingredient_quality = "insufficient"
-    elif evaluation.unknown_ingredients or not body.text_confirmed_by_user:
+    elif (
+        evaluation.unknown_ingredients
+        or has_ai_only_match
+        or not body.text_confirmed_by_user
+    ):
         ingredient_quality = "partial"
     else:
         ingredient_quality = "sufficient"
@@ -146,10 +276,9 @@ async def create_analysis(
     product_name = (
         body.product_name.strip()
         if body.product_name and body.product_name.strip()
-        else (
-            "Etiket Analizi"
-            if body.input_type == "label_photo"
-            else "Manuel İçerik Analizi"
+        else _build_fallback_product_name(
+            input_type=body.input_type,
+            evaluation=evaluation,
         )
     )
 
@@ -160,6 +289,7 @@ async def create_analysis(
         barcode=body.barcode.strip() if body.barcode and body.barcode.strip() else None,
         input_type=body.input_type,
         evaluation=evaluation,
+        ai_meta=ai_meta,
         nutrition=[],
         scores=None,
         data_quality=ProductDataQuality(
@@ -185,6 +315,7 @@ def _to_response(
     barcode: str | None,
     input_type: str,
     evaluation,
+    ai_meta: AiMetaOut,
     nutrition,
     scores,
     data_quality: ProductDataQuality,
@@ -236,11 +367,35 @@ def _to_response(
         scores=scores,
         data_quality=data_quality,
         source=source,
-        ai=AiMetaOut(status="skipped", reason="deterministic_rule_engine"),
+        ai=ai_meta,
         rules_version=RULES_VERSION,
         created_at_utc=created_at_utc,
         disclaimer_tr=DEFAULT_DISCLAIMER_TR,
     )
+
+
+def _build_fallback_product_name(
+    *,
+    input_type: str,
+    evaluation: EngineEvaluation,
+) -> str:
+    """Ürün adı girilmediğinde geçmişte ayırt edilebilir kısa bir başlık üretir."""
+    prefix = "Etiket" if input_type == "label_photo" else "Manuel"
+    highlights: list[str] = []
+    for ing in evaluation.ingredients:
+        cleaned = ing.raw_text.strip(" .;,:")
+        if not cleaned:
+            continue
+        if cleaned not in highlights:
+            highlights.append(cleaned)
+        if len(highlights) == 2:
+            break
+    if highlights:
+        summary = ", ".join(highlights)
+        if len(summary) > 36:
+            summary = f"{summary[:33].rstrip()}..."
+        return f"{prefix}: {summary}"
+    return "Etiket Analizi" if input_type == "label_photo" else "Manuel İçerik Analizi"
 
 
 def _dedupe_preserve_order(items: list[str]) -> list[str]:

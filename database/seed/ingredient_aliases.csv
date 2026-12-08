@@ -72,39 +72,73 @@ cocoa_butter,cocoa butter,en
 shea_butter,shea yağı,tr
 shea_butter,karite yağı,tr
 shea_butter,shea butter,en
+shea_butter,shea oil,en
 milk,süt,tr
 milk,inek sütü,tr
+milk,pastörize süt,tr
 milk,pastörize inek sütü,tr
+milk,uht süt,tr
 milk,tam yağlı süt,tr
 milk,yarım yağlı süt,tr
 milk,yağsız süt,tr
 milk,süt yağı,tr
+milk,süt ürünleri,tr
+milk,süt ürünü,tr
+milk,süt bileşenleri,tr
 milk,milk,en
 milk,whole milk,en
 milk,skimmed milk,en
 milk,cow milk,en
+milk,dairy,en
+milk,dairy products,en
 milk_powder,süt tozu,tr
 milk_powder,yağsız süt tozu,tr
+milk_powder,yarım yağlı süt tozu,tr
 milk_powder,tam yağlı süt tozu,tr
 milk_powder,skimmed milk powder,en
+milk_powder,skim milk powder,en
 milk_powder,milk powder,en
 milk_powder,whole milk powder,en
 milk_powder,nonfat dry milk,en
+milk_powder,dry milk,en
 whey_powder,peynir altı suyu tozu,tr
 whey_powder,peyniraltı suyu tozu,tr
 whey_powder,peynir altı suyu,tr
+whey_powder,peyniraltı suyu,tr
+whey_powder,peynir altı suyu protein konsantresi,tr
+whey_powder,peyniraltı suyu protein konsantresi,tr
+whey_powder,peynir altı suyu proteini,tr
+whey_powder,peyniraltı suyu proteini,tr
+whey_powder,peynir altı suyu protein izolatı,tr
+whey_powder,peyniraltı suyu protein izolatı,tr
+whey_powder,demineralize peynir altı suyu tozu,tr
+whey_powder,demineralize peyniraltı suyu tozu,tr
 whey_powder,whey powder,en
 whey_powder,whey,en
+whey_powder,whey protein,en
+whey_powder,whey protein concentrate,en
+whey_powder,whey protein isolate,en
+whey_powder,demineralized whey powder,en
+whey_powder,demineralised whey powder,en
+whey_powder,whey permeate,en
 whey_powder,sweet whey powder,en
 casein,kazein,tr
 casein,kazeinat,tr
 casein,sodyum kazeinat,tr
+casein,kalsiyum kazeinat,tr
 casein,süt proteini,tr
+casein,süt proteinleri,tr
+casein,süt proteini konsantresi,tr
 casein,casein,en
 casein,sodium caseinate,en
+casein,calcium caseinate,en
 casein,milk protein,en
+casein,milk proteins,en
+casein,milk protein concentrate,en
 butter,tereyağı,tr
+butter,tereyağ,tr
 butter,sadeyağ,tr
+butter,sade yağ,tr
 butter,süt yağı (tereyağı),tr
 butter,butter,en
 butter,butterfat,en
@@ -182,10 +216,14 @@ soy,soya fasulyesi,tr
 soy,soya proteini,tr
 soy,soya unu,tr
 soy,soya sosu,tr
+soy,soya yağı,tr
 soy,tofu,tr
 soy,soy,en
 soy,soya,en
+soy,soybean,en
 soy,soybeans,en
+soy,soybean oil,en
+soy,soya oil,en
 soy,soy protein,en
 sesame,susam,tr
 sesame,susam tohumu,tr
@@ -238,26 +276,57 @@ sulphites,sulfur dioxide,en
 sulphites,sulphites,en
 sulphites,sulfites,en
 palm_oil,palm yağı,tr
+palm_oil,palm yağ,tr
 palm_oil,palmiye yağı,tr
+palm_oil,palm çekirdeği yağı,tr
 palm_oil,bitkisel yağ (palm),tr
 palm_oil,palm,tr
 palm_oil,palm oil,en
+palm_oil,palm kernel oil,en
+palm_oil,palm olein,en
 palm_oil,palm fat,en
 vegetable_oil_unspecified,bitkisel yağ,tr
 vegetable_oil_unspecified,bitkisel yağlar,tr
+vegetable_oil_unspecified,bitkisel sıvı yağ,tr
+vegetable_oil_unspecified,bitkisel sıvı yağlar,tr
+vegetable_oil_unspecified,bitkisel margarin,tr
 vegetable_oil_unspecified,vegetable oil,en
 vegetable_oil_unspecified,vegetable oils,en
 vegetable_oil_unspecified,vegetable fat,en
+vegetable_oil_unspecified,vegetable fats,en
+vegetable_oil_unspecified,vegetable shortening,en
 sunflower_oil,ayçiçek yağı,tr
+sunflower_oil,ayçiçek yağ,tr
 sunflower_oil,ayçiçeği yağı,tr
+sunflower_oil,ayçiçeği yağ,tr
+sunflower_oil,yüksek oleik asitli ayçiçek yağı,tr
 sunflower_oil,sunflower oil,en
+sunflower_oil,high oleic sunflower oil,en
+cottonseed_oil,pamuk yağı,tr
+cottonseed_oil,pamuk yağ,tr
+cottonseed_oil,pamuk tohumu yağı,tr
+cottonseed_oil,pamukyağı,tr
+cottonseed_oil,cottonseed oil,en
+cottonseed_oil,cotton seed oil,en
+cottonseed_oil,cotton oil,en
+corn_oil,mısır yağı,tr
+corn_oil,mısır yağ,tr
+corn_oil,mısırözü yağı,tr
+corn_oil,mısır özü yağı,tr
+corn_oil,corn oil,en
+corn_oil,maize oil,en
 olive_oil,zeytinyağı,tr
+olive_oil,zeytin yağı,tr
 olive_oil,sızma zeytinyağı,tr
+olive_oil,natürel sızma zeytinyağı,tr
 olive_oil,olive oil,en
+olive_oil,extra virgin olive oil,en
 canola_oil,kanola yağı,tr
+canola_oil,kanola yağ,tr
 canola_oil,kolza yağı,tr
 canola_oil,canola oil,en
 canola_oil,rapeseed oil,en
+canola_oil,colza oil,en
 coconut_oil,hindistan cevizi yağı,tr
 coconut_oil,coconut oil,en
 honey,bal,tr

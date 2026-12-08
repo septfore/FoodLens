@@ -34,6 +34,17 @@ class Settings(BaseSettings):
     supabase_secret_key: str = ""
     supabase_timeout_seconds: float = 8.0
 
+    # Gemini API ayarları (isteğe bağlı — boş veya kapalıysa sistem deterministik çalışır)
+    gemini_enabled: bool = True
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_seconds: float = 20.0
+    gemini_cache_ttl_seconds: int = 3600
+    gemini_max_cache_entries: int = 256
+    gemini_max_requests_per_minute: int = 15
+    gemini_max_daily_requests: int = 200
+
     @field_validator("supabase_url")
     @classmethod
     def _normalize_supabase_url(cls, value: str) -> str:

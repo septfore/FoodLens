@@ -44,11 +44,35 @@ _TRACE_PATTERNS = (
 )
 
 _LEADING_LABEL_PREFIX = re.compile(
-    r"^\s*(?:i̇?çindekiler|icindekiler|bileşenler|bilesenler|ingredients)\s*[:\-]\s*",
+    r"^\s*(?:[iıİI]\u0307?[çc][iıİI]ndek[iıİI]ler|[iıİI]\u0307?[çc]er[iıİI]kler|b[iıİI]le[şs]enler|[iıİI]ngred[iıİI]ents)\s*[:\-]\s*",
+    re.IGNORECASE,
+)
+
+_PROPORTION_MODIFIER_PREFIX = re.compile(
+    r"^\s*(?:de[ğg][iıİI][şs]en\s+(?:m[iıİI]ktarlarda|oranlarda)|(?:[iıİI]n\s+)?vary[iıİI]ng\s+proport[iıİI]ons?)\s*[:\-]?\s*",
+    re.IGNORECASE,
+)
+
+_CONJUNCTION_SPLIT_PATTERN = re.compile(
+    r"(?:\s+(?:ve|veya|and|or)\s+|\s*[&/]\s*)",
     re.IGNORECASE,
 )
 
 _PERCENT_PATTERN = re.compile(r"\(?\s*%?\s*\d+(?:[.,]\d+)?\s*%?\s*\)?")
+# Parantez içi yüzde / oran ifadeleri (OCR bozulmaları dahil):
+# "%65", "65%", "en az %65", "min. %35", "o/o65", "Yo65", "%6S"
+_PERCENT_ONLY_INNER_PATTERN = re.compile(
+    r"^(?:(?:en\s+az|en\s+fazla|m[iıİI]n\.?|max\.?|yakla[şs][iıİI]k|approx\.?)\s*)?"
+    r"(?:[~><=]+\s*)?"
+    r"(?:"
+    r"(?:%|o/o|0/0|°/o|º/o|‰|yo|9o)\s*\d[\d.,oOsSlI]*"
+    r"|"
+    r"\d[\d.,oOsSlI]*\s*(?:%|o/o|0/0|°/o|º/o|‰)"
+    r"|"
+    r"\d+(?:[.,]\d+)?"
+    r")$",
+    re.IGNORECASE,
+)
 _E_NUMBER_PATTERN = re.compile(r"\bE[\s\-]?(\d{3,4}[a-z]?)\b", re.IGNORECASE)
 _INLINE_TRACE_SPLIT = re.compile(
     r"(?i)(?=\b(?:eser\s+miktarda|iz\s+miktarda|may\s+contain|traces?\s*:)\b)"
@@ -90,6 +114,17 @@ _FUNCTION_PREFIX_SET = {
     "flavor enhancer",
     "alerjen uyarisi",
     "allergen warning",
+    "alerjen bilgisi",
+    "allergen information",
+    "allergens",
+    "icindekiler",
+    "icerikler",
+    "bilesenler",
+    "ingredients",
+    "degisen miktarlarda",
+    "degisen oranlarda",
+    "in varying proportions",
+    "varying proportions",
 }
 
 
@@ -189,6 +224,14 @@ def _split_top_level(text: str) -> list[str]:
     return items
 
 
+def is_percentage_expression(text: str) -> bool:
+    """Metnin yalnızca yüzde/oran ifadesi (ör. '%65', 'en az %65', 'Yo65') olup olmadığını döner."""
+    cleaned = text.strip(" .;,:-()")
+    if not cleaned:
+        return False
+    return _PERCENT_ONLY_INNER_PATTERN.fullmatch(cleaned) is not None
+
+
 def _extract_parenthetical_items(segment: str) -> list[str]:
     """Parantez içindeki alt içerikleri çıkarır (ör. 'emülgatör (soya lesitini, E476)')."""
     subs: list[str] = []
@@ -196,12 +239,12 @@ def _extract_parenthetical_items(segment: str) -> list[str]:
         inner = match.group(1).strip()
         if not inner:
             continue
-        # Yalnızca yüzde ifadesiyse (ör. "%13" veya "4%") alt içerik değildir.
-        if re.fullmatch(r"%?\s*\d+(?:[.,]\d+)?\s*%?", inner):
+        # Yalnızca yüzde/oran ifadesiyse (ör. "%65", "en az %65", "Yo65") alt içerik değildir.
+        if is_percentage_expression(inner):
             continue
         for part in re.split(r"[,;]", inner):
             part_clean = part.strip()
-            if part_clean:
+            if part_clean and not is_percentage_expression(part_clean):
                 subs.append(part_clean)
     return subs
 
@@ -216,14 +259,14 @@ def parse_ingredient_segments(main_text: str) -> list[ParsedSegment]:
     parsed: list[ParsedSegment] = []
 
     for seg in raw_segments:
-        raw_clean = seg.strip(" .;,:")
+        raw_clean = _LEADING_LABEL_PREFIX.sub("", seg).strip(" .;,:")
         if not raw_clean:
             continue
         norm = normalize_for_match(raw_clean)
         if not norm:
             continue
         # Sadece sayı/yüzde kalmış gürültü parçalarını atla.
-        if re.fullmatch(r"\d+(?:\s+\d+)?", norm):
+        if re.fullmatch(r"\d+(?:\s+\d+)?", norm) or is_percentage_expression(raw_clean):
             continue
         sub_segments = _extract_parenthetical_items(raw_clean)
         parsed.append(
@@ -252,6 +295,16 @@ def extract_e_numbers(text: str) -> list[str]:
 def strip_percentages(text: str) -> str:
     """Metindeki yüzde ifadelerini temizler."""
     return _PERCENT_PATTERN.sub(" ", text).strip()
+
+
+def strip_proportion_modifiers(text: str) -> str:
+    """'Değişen miktarlarda / in varying proportions' gibi oran öneklerini temizler."""
+    return _PROPORTION_MODIFIER_PREFIX.sub("", text).strip(" .;,:-")
+
+
+def split_conjunction_parts(text: str) -> list[str]:
+    """Parantez içi 've / veya / and / or / & / /' bağlaçlarını alt parçalara böler."""
+    return [part.strip(" .;,:-") for part in _CONJUNCTION_SPLIT_PATTERN.split(text) if part.strip(" .;,:-")]
 
 
 def is_pure_function_label(normalized_text: str) -> bool:

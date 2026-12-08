@@ -319,10 +319,158 @@ def test_post_analyses_manual_and_barcode_endpoints() -> None:
     assert m_body["has_cross_contamination_info"] is False
     assert m_body["unknown_ingredients"] == []
 
-    # 3. Boş metin → 400 EMPTY_INGREDIENTS
+    # 3. Boş ürün adıyla etiket analizinde ilk içeriklerden ayırt edilebilir başlık üretilir
+    nameless_resp = client.post(
+        "/v1/analyses",
+        json={
+            "input_type": "label_photo",
+            "product_name": "",
+            "ingredients_text": "Pirinç unu, kakao yağı, deniz tuzu.",
+            "text_confirmed_by_user": True,
+            "restrictions": [],
+        },
+    )
+    assert nameless_resp.status_code == 200
+    assert nameless_resp.json()["product_name"] == "Etiket: Pirinç unu, kakao yağı"
+
+    # 4. Boş metin → 400 EMPTY_INGREDIENTS
     empty_resp = client.post(
         "/v1/analyses",
         json={"input_type": "manual", "ingredients_text": "   ", "restrictions": []},
     )
     assert empty_resp.status_code == 400
     assert empty_resp.json()["error"]["code"] == "EMPTY_INGREDIENTS"
+
+
+def test_whey_protein_concentrate_triggers_milk_and_lactose_conflict() -> None:
+    """'Peyniraltı Suyu Protein Konsantresi' (bitişik yazım dahil) süt/laktoz yakalamalı."""
+    dictionary = get_ingredient_dictionary()
+    result = evaluate_product_ingredients(
+        ingredients_text=(
+            "Pirinç unu, Peyniraltı Suyu Protein Konsantresi, deniz tuzu."
+        ),
+        restrictions=[
+            UserRestrictionInput(restriction_code="milk", kind="allergy", warn_traces=True),
+            UserRestrictionInput(restriction_code="lactose", kind="intolerance", warn_traces=False),
+            UserRestrictionInput(restriction_code="vegan", kind="preference", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert result.overall_status == "CONFLICT"
+    assert result.unknown_ingredients == []
+    codes = {f.restriction_code for f in result.findings}
+    assert codes == {"milk", "lactose", "vegan"}
+
+    # İngilizce karşılığı da aynı şekilde yakalanmalı
+    en_result = evaluate_product_ingredients(
+        ingredients_text="Rice flour, Whey Protein Concentrate, sea salt.",
+        restrictions=[
+            UserRestrictionInput(restriction_code="milk", kind="allergy", warn_traces=True),
+            UserRestrictionInput(restriction_code="lactose", kind="intolerance", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert en_result.overall_status == "CONFLICT"
+    assert en_result.unknown_ingredients == []
+    assert {f.restriction_code for f in en_result.findings} == {"milk", "lactose"}
+
+
+def test_parenthetical_vegetable_oils_with_conjunctions_and_bilingual_labels() -> None:
+    """'Bitkisel Yağ (Ayciçek ve Pamuk)' ve 'Vegetable Oil (Sunflower and Cotton)' temiz çözülmeli."""
+    dictionary = get_ingredient_dictionary()
+
+    # 1. Çift dilli etiket (TR + EN) ve OCR cedilla kaybı ("Ayciçek")
+    bilingual = evaluate_product_ingredients(
+        ingredients_text=(
+            "İÇİNDEKİLER: Pirinç unu, Bitkisel Yağ (Ayciçek ve Pamuk), "
+            "Peyniraltı Suyu Protein Konsantresi, tuz. "
+            "Ingredients: Rice flour, Vegetable Oil (Sunflower and Cotton), "
+            "Whey Protein Concentrate, salt."
+        ),
+        restrictions=[
+            UserRestrictionInput(restriction_code="palm_oil", kind="preference", warn_traces=False),
+            UserRestrictionInput(restriction_code="milk", kind="allergy", warn_traces=True),
+        ],
+        dictionary=dictionary,
+    )
+    assert bilingual.unknown_ingredients == []
+    assert bilingual.overall_status == "CONFLICT"
+    # Süt çelişmeli ama ayçiçek+pamuk belirtildiği için yanlış palm_oil uyarısı OLMAMALI
+    assert [f.restriction_code for f in bilingual.findings] == ["milk"]
+
+    # 2. Değişen miktarlarda ön eki + sadece palm_oil kısıtlaması → NO_CONFLICT_FOUND
+    varying = evaluate_product_ingredients(
+        ingredients_text="Pirinç unu, Bitkisel yağlar (değişen miktarlarda ayçiçek ve pamuk), tuz.",
+        restrictions=[
+            UserRestrictionInput(restriction_code="palm_oil", kind="preference", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert varying.unknown_ingredients == []
+    assert varying.overall_status == "NO_CONFLICT_FOUND"
+
+    # 3. Parantez içinde palm varsa kesin CONFLICT
+    with_palm = evaluate_product_ingredients(
+        ingredients_text="Pirinç unu, Bitkisel yağ (ayçiçek ve palm), tuz.",
+        restrictions=[
+            UserRestrictionInput(restriction_code="palm_oil", kind="preference", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert with_palm.unknown_ingredients == []
+    assert with_palm.overall_status == "CONFLICT"
+    assert with_palm.findings[0].restriction_code == "palm_oil"
+
+    # 4. Parantezde bilinmeyen yağ varsa hala UNCERTAIN + unknown_ingredients korunmalı
+    with_unknown_oil = evaluate_product_ingredients(
+        ingredients_text="Pirinç unu, Bitkisel yağ (ayçiçek ve gizemli yağ), tuz.",
+        restrictions=[
+            UserRestrictionInput(restriction_code="palm_oil", kind="preference", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert "gizemli yağ" in with_unknown_oil.unknown_ingredients
+    assert with_unknown_oil.overall_status == "UNCERTAIN"
+
+    # 5. Biri belirli diğeri belirsiz iki bitkisel yağ varsa belirsiz olan yakalanmalı
+    mixed_oils = evaluate_product_ingredients(
+        ingredients_text="Bitkisel yağ (ayçiçek ve pamuk), bitkisel yağ, tuz.",
+        restrictions=[
+            UserRestrictionInput(restriction_code="palm_oil", kind="preference", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert mixed_oils.overall_status == "UNCERTAIN"
+    assert mixed_oils.findings[0].restriction_code == "palm_oil"
+
+
+def test_conjunction_split_does_not_break_mono_and_diglycerides() -> None:
+    """'Yağ asitlerinin mono ve digliseritleri' içindeki 've' bağlacı eşleşmeyi bozmamalı."""
+    dictionary = get_ingredient_dictionary()
+    result = evaluate_product_ingredients(
+        ingredients_text="Şeker, emülgatör (yağ asitlerinin mono ve digliseritleri), tuz.",
+        restrictions=[
+            UserRestrictionInput(restriction_code="vegan", kind="preference", warn_traces=False),
+        ],
+        dictionary=dictionary,
+    )
+    assert result.unknown_ingredients == []
+    assert result.overall_status == "UNCERTAIN"
+    assert result.findings[0].restriction_code == "vegan"
+
+
+def test_parenthetical_percentages_and_ocr_percent_noise_ignored() -> None:
+    """'(en az %65)', '(Yo65)', '(o/o12)', '(%6S)' gibi yüzde ifadeleri bilinmeyen madde olmamalı."""
+    dictionary = get_ingredient_dictionary()
+    result = evaluate_product_ingredients(
+        ingredients_text=(
+            "Pirinç unu (en az %65), kakao (Yo12), hurma ezmesi (o/o20), "
+            "deniz tuzu (%3S)."
+        ),
+        restrictions=[
+            UserRestrictionInput(restriction_code="gluten", kind="medical", warn_traces=True),
+        ],
+        dictionary=dictionary,
+    )
+    assert result.unknown_ingredients == []
+    assert result.overall_status == "NO_CONFLICT_FOUND"

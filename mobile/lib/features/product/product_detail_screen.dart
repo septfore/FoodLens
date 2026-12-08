@@ -41,7 +41,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         restrictions: restrictions,
       );
       if (!mounted) return;
-      context.read<HistoryViewModel>().addAnalysis(result);
+      await context.read<HistoryViewModel>().addAnalysis(result);
+      if (!mounted) return;
       await Navigator.of(context).pushNamed(
         AppRoutes.analysis,
         arguments: result,

@@ -25,8 +25,34 @@ from app.services.text_normalizer import (
     is_pure_function_label,
     normalize_for_match,
     parse_ingredient_segments,
+    split_conjunction_parts,
     split_ingredients_and_traces,
+    strip_proportion_modifiers,
 )
+
+# Parantez içinde açıkça belirtildiğinde "bitkisel yağ (türü belirtilmemiş)"
+# belirsizliğini gideren bilinen spesifik bitkisel yağlar ve yağ kaynakları.
+_SPECIFIC_OIL_KEYS = frozenset(
+    {
+        "sunflower_oil",
+        "cottonseed_oil",
+        "olive_oil",
+        "canola_oil",
+        "coconut_oil",
+        "corn_oil",
+        "palm_oil",
+        "shea_butter",
+        "cocoa_butter",
+        "soy",
+        "hazelnut",
+        "almond",
+        "walnut",
+        "peanut",
+        "sesame",
+    }
+)
+
+_CONJUNCTION_WORD_RE = re.compile(r"\b(?:ve|veya|and|or)\b", re.IGNORECASE)
 
 # Durum ciddiyet sırası (yüksek = daha kritik)
 _STATUS_SEVERITY = {
@@ -118,6 +144,45 @@ def _match_custom_term(text: str, custom_term: str) -> bool:
     return pattern.search(norm_text) is not None
 
 
+def _match_sub_part(
+    part: str,
+    dictionary: IngredientDictionary,
+    *,
+    is_vegetable_oil_parent: bool,
+) -> list[MatchedSpan]:
+    """Parantez içi bir alt parçayı sözlükle eşleştirir (bitkisel yağ bağlamı dahil)."""
+    candidate = strip_proportion_modifiers(part)
+    if not candidate:
+        return []
+
+    matches = dictionary.match_spans(candidate)
+    if matches:
+        return matches
+
+    if is_vegetable_oil_parent:
+        for suffix in (" yağı", " oil"):
+            oil_matches = [
+                m
+                for m in dictionary.match_spans(f"{candidate}{suffix}")
+                if m.canonical_key != "vegetable_oil_unspecified"
+            ]
+            if oil_matches:
+                return oil_matches
+
+    return []
+
+
+def _expand_sub_segment(sub: str, dictionary: IngredientDictionary) -> list[str]:
+    """Parantez içi alt parçayı bağlaçlara böler; 'mono ve digliseritler' gibi
+    bağlaç içeren çok kelimeli kanonik eşanlamlıları bozmaz."""
+    whole_matches = dictionary.match_spans(sub)
+    if any(_CONJUNCTION_WORD_RE.search(m.alias_matched) for m in whole_matches):
+        return [sub]
+
+    parts = split_conjunction_parts(sub)
+    return parts if parts else [sub]
+
+
 def evaluate_product_ingredients(
     *,
     ingredients_text: str | None,
@@ -152,6 +217,7 @@ def evaluate_product_ingredients(
     unknown_ingredients: list[str] = []
     # Ana metinden bulunan kanonik içerikler ve ham metin kanıtları
     main_hits: dict[str, list[tuple[str, str]]] = {}
+    resolved_parenthetical_oil_count = 0
 
     def _record_hit(canonical_key: str, raw_display: str, method: str) -> None:
         hits = main_hits.setdefault(canonical_key, [])
@@ -161,36 +227,98 @@ def evaluate_product_ingredients(
     for seg in parse_ingredient_segments(main_text):
         seg_matches: list[MatchedSpan] = dictionary.match_spans(seg.raw_text)
 
-        # Alt içerikler varsa (ör. "emülgatör (soya lesitini, bilinmeyen madde)")
-        # her alt parçanın tanınıp tanınmadığını ayrıca doğrula.
+        # Alt içerikler varsa (ör. "emülgatör (soya lesitini, bilinmeyen madde)"
+        # veya "bitkisel yağ (ayçiçek ve pamuk)") her alt parçanın tanınıp
+        # tanınmadığını ayrıca doğrula.
         if seg.sub_segments:
             seg_matched_keys = {m.canonical_key for m in seg_matches}
+            is_vegetable_oil_parent = "vegetable_oil_unspecified" in seg_matched_keys
             has_specific_lecithin = (
                 "soy_lecithin" in seg_matched_keys
                 or "sunflower_lecithin" in seg_matched_keys
             )
             unrecognized_subs: list[str] = []
+            resolved_sub_keys: list[str] = []
+
             for sub in seg.sub_segments:
-                sub_matches = dictionary.match_spans(sub)
-                if sub_matches:
-                    for m in sub_matches:
-                        # Aynı parantezde spesifik lesitin (soya/ayçiçek) zaten varsa
-                        # yanındaki E322 kodunu belirsiz lesitin sayma.
-                        if (
-                            has_specific_lecithin
-                            and m.canonical_key == "lecithin_unspecified"
-                        ):
-                            continue
-                        _record_hit(m.canonical_key, sub, m.match_method)
-                else:
-                    norm_sub = normalize_for_match(sub)
+                expanded_parts = _expand_sub_segment(sub, dictionary)
+                sub_part_matches: list[tuple[str, list[MatchedSpan]]] = [
+                    (
+                        part,
+                        _match_sub_part(
+                            part,
+                            dictionary,
+                            is_vegetable_oil_parent=is_vegetable_oil_parent,
+                        ),
+                    )
+                    for part in expanded_parts
+                ]
+
+                any_matched_in_sub = any(bool(ms) for _, ms in sub_part_matches)
+                if not any_matched_in_sub:
+                    norm_sub = normalize_for_match(strip_proportion_modifiers(sub))
                     if norm_sub and not is_pure_function_label(norm_sub):
                         unrecognized_subs.append(sub)
+                    continue
+
+                for part, part_matches in sub_part_matches:
+                    if part_matches:
+                        for m in part_matches:
+                            # Aynı parantezde spesifik lesitin (soya/ayçiçek) zaten varsa
+                            # yanındaki E322 kodunu belirsiz lesitin sayma.
+                            if (
+                                has_specific_lecithin
+                                and m.canonical_key == "lecithin_unspecified"
+                            ):
+                                continue
+                            _record_hit(m.canonical_key, part, m.match_method)
+                            if m.canonical_key not in resolved_sub_keys:
+                                resolved_sub_keys.append(m.canonical_key)
+                    else:
+                        norm_part = normalize_for_match(
+                            strip_proportion_modifiers(part)
+                        )
+                        if norm_part and not is_pure_function_label(norm_part):
+                            unrecognized_subs.append(part)
+
+            # Bitkisel yağ parantezindeki tüm yağlar açıkça tanımlandıysa
+            # ("Bitkisel yağ (ayçiçek ve pamuk)") bunu artık "türü belirtilmemiş"
+            # bitkisel yağ sayma; böylece yanlış palm yağı belirsizliği oluşmaz.
+            suppress_unspecified_oil = (
+                is_vegetable_oil_parent
+                and not unrecognized_subs
+                and bool(resolved_sub_keys)
+                and all(k in _SPECIFIC_OIL_KEYS for k in resolved_sub_keys)
+            )
+            if suppress_unspecified_oil:
+                resolved_parenthetical_oil_count += 1
 
             for m in seg_matches:
+                if (
+                    suppress_unspecified_oil
+                    and m.canonical_key == "vegetable_oil_unspecified"
+                ):
+                    continue
                 _record_hit(m.canonical_key, seg.raw_text, m.match_method)
 
-            if seg_matches:
+            if suppress_unspecified_oil:
+                primary_key = (
+                    "palm_oil"
+                    if "palm_oil" in resolved_sub_keys
+                    else resolved_sub_keys[0]
+                )
+                primary = dictionary.ingredients[primary_key]
+                parsed_ingredients.append(
+                    ParsedIngredientRecord(
+                        raw_text=seg.raw_text,
+                        canonical_key=primary.canonical_key,
+                        recognized=True,
+                        function_category_tr=primary.function_category,
+                        explanation_tr=primary.explanation_tr,
+                        match_method="alias",
+                    )
+                )
+            elif seg_matches:
                 primary = dictionary.ingredients[seg_matches[0].canonical_key]
                 parsed_ingredients.append(
                     ParsedIngredientRecord(
@@ -255,7 +383,21 @@ def evaluate_product_ingredients(
 
     # 2. ÇİFT YOL: Ham ana metin üzerinde en uzun eşleşme taraması
     # (Noktalama bozuk olsa dahi hiçbir alerjen kaçırılmaz!)
-    for raw_match in dictionary.match_spans(main_text):
+    raw_matches = dictionary.match_spans(main_text)
+    raw_unspec_oil_count = sum(
+        1 for m in raw_matches if m.canonical_key == "vegetable_oil_unspecified"
+    )
+    skip_raw_unspec_oil = (
+        "vegetable_oil_unspecified" not in main_hits
+        and resolved_parenthetical_oil_count > 0
+        and raw_unspec_oil_count <= resolved_parenthetical_oil_count
+    )
+    for raw_match in raw_matches:
+        if (
+            skip_raw_unspec_oil
+            and raw_match.canonical_key == "vegetable_oil_unspecified"
+        ):
+            continue
         _record_hit(
             raw_match.canonical_key,
             raw_match.alias_matched,

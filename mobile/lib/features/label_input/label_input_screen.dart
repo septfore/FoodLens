@@ -58,6 +58,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
   bool _isReadingOcr = false;
   bool _usedOcr = false;
   bool _showingFullRawOcr = false;
+  bool _nameAutoFilledFromOcr = false;
   OcrCaptureResult? _lastOcrResult;
   String? _ocrErrorMessage;
   String? _errorMessage;
@@ -126,6 +127,12 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
         _usedOcr = true;
         _showingFullRawOcr = false;
         _ingredientsController.text = result.cleaned.suggestedText;
+        final suggestedName = result.cleaned.suggestedProductName;
+        if (suggestedName != null &&
+            (_nameController.text.trim().isEmpty || _nameAutoFilledFromOcr)) {
+          _nameController.text = suggestedName;
+          _nameAutoFilledFromOcr = true;
+        }
         // Güvenlik kuralı: OCR metni her dolduğunda kullanıcı onayı sıfırlanır.
         _confirmedByUser = false;
         _ocrErrorMessage = null;
@@ -214,7 +221,8 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
         barcode: widget.initialBarcode,
       );
       if (!mounted) return;
-      context.read<HistoryViewModel>().addAnalysis(result);
+      await context.read<HistoryViewModel>().addAnalysis(result);
+      if (!mounted) return;
       await Navigator.of(context).pushNamed(
         AppRoutes.analysis,
         arguments: result,
@@ -356,8 +364,23 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
           TextField(
             controller: _nameController,
             enabled: !busy,
-            decoration: const InputDecoration(
-              labelText: 'Ürün adı (isteğe bağlı)',
+            textCapitalization: TextCapitalization.words,
+            onChanged: (_) => setState(() => _nameAutoFilledFromOcr = false),
+            decoration: InputDecoration(
+              labelText: 'Ürün adı (geçmişte bu başlıkla görünür)',
+              hintText: 'Örn. Kakaolu Bisküvi',
+              suffixIcon: _nameController.text.isNotEmpty && !busy
+                  ? IconButton(
+                      tooltip: 'Ürün adını temizle',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          _nameController.clear();
+                          _nameAutoFilledFromOcr = false;
+                        });
+                      },
+                    )
+                  : null,
             ),
           ),
           const SizedBox(height: 12),

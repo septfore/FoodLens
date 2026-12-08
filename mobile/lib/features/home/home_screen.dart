@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../config/router.dart';
 import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/status_banner.dart';
+import '../../data/mock_data.dart';
 import '../../models/avatar_option.dart';
+import '../../models/enums.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 import 'backend_status_view_model.dart';
@@ -20,9 +22,11 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.onOpenProfileTab,
+    this.onOpenHistoryTab,
   });
 
   final VoidCallback onOpenProfileTab;
+  final VoidCallback? onOpenHistoryTab;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +42,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aşama 6'),
+              label: const Text('Aşama 8'),
             ),
           ),
         ],
@@ -155,6 +159,48 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
+          if (historyVm.items.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Son Analizleriniz',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (onOpenHistoryTab != null)
+                  TextButton(
+                    onPressed: onOpenHistoryTab,
+                    child: const Text('Tümünü Gör'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final recent in historyVm.items.take(3)) ...[
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  onTap: () => Navigator.of(context).pushNamed(
+                    AppRoutes.analysis,
+                    arguments: recent,
+                  ),
+                  title: Text(
+                    recent.productName,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${recent.inputType.labelTr} · ${recent.createdAtTr}',
+                  ),
+                  trailing: StatusChip(status: recent.overallStatus),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 16),
+          ],
+
           Text(
             'Örnek Analiz Sonuçları (4 Durum)',
             style: theme.textTheme.titleMedium?.copyWith(
@@ -171,7 +217,7 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          for (final sample in historyVm.items) ...[
+          for (final sample in MockData.initialAnalyses()) ...[
             Card(
               clipBehavior: Clip.antiAlias,
               child: ListTile(

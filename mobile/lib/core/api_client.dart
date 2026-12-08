@@ -18,7 +18,7 @@ class ApiClient {
   ApiClient({
     required String baseUrl,
     http.Client? httpClient,
-    this.timeout = const Duration(seconds: 8),
+    this.timeout = const Duration(seconds: 25),
     this.getAuthToken,
   }) : _baseUrl = _stripTrailingSlash(baseUrl),
        _httpClient = httpClient ?? http.Client(),

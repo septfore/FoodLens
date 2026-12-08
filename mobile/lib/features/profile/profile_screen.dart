@@ -6,6 +6,7 @@ import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
 import '../../models/user_restriction.dart';
 import '../../services/profile_photo_picker.dart';
+import '../history/history_view_model.dart';
 import 'profile_view_model.dart';
 
 /// Kullanıcının cihazında saklanan yerel profilini ve 4 gruptaki beslenme
@@ -192,8 +193,9 @@ class ProfileScreen extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Profili sıfırla?'),
         content: const Text(
-          'Cihazdaki profil isminiz, avatarınız ve tüm kayıtlı beslenme '
-          'kısıtlamalarınız silinip kurulum ekranına dönülecektir.',
+          'Cihazdaki profil isminiz, avatarınız, kayıtlı beslenme '
+          'kısıtlamalarınız ve analiz geçmişiniz silinip kurulum ekranına '
+          'dönülecektir.',
         ),
         actions: [
           TextButton(
@@ -211,6 +213,9 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
+      if (context.mounted) {
+        await context.read<HistoryViewModel>().clearAll();
+      }
       await vm.resetProfile();
     }
   }

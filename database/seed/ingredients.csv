@@ -15,7 +15,7 @@ gluten_free_oats,Glütensiz yulaf,,Tahıl,Glütensiz sertifikalı işlenmiş yul
 milk,Süt,,Süt ürünü,Hayvansal süt; süt proteini ve doğal süt şekeri (laktoz) içerir.,TGK_Etiketleme_Ek1,true
 lactose_free_milk,Laktozsuz süt,,Süt ürünü,Laktaz enzimiyle laktozu parçalanmış süt; süt proteini alerjisi için hâlâ alerjendir.,Curated_Dict,true
 milk_powder,Süt tozu,,Süt ürünü,Kurutulmuş süt; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
-whey_powder,Peynir altı suyu tozu,,Süt ürünü,Sütten elde edilir; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
+whey_powder,Peynir altı suyu / Whey,,Süt ürünü,Sütten elde edilir; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
 casein,Kazein / Kazeinat,,Süt proteini,Süt kaynaklı protein; süt alerjisi için alerjendir.,TGK_Etiketleme_Ek1,true
 butter,Tereyağı,,Yağ / Süt ürünü,Süt yağından üretilir; süt proteini ve eser miktarda laktoz içerebilir.,TGK_Etiketleme_Ek1,true
 cream,Krema / Süt kreması,,Süt ürünü,Sütten elde edilen yağlı bileşen; süt proteini ve laktoz içerir.,TGK_Etiketleme_Ek1,true
@@ -54,6 +54,8 @@ sulphites,Kükürt dioksit / Sülfitler,E220,Koruyucu / Antioksidan,Renk koruma 
 palm_oil,Palm yağı,,Bitkisel yağ,Kıvam ve raf ömrü için kullanılan palmiye kaynaklı bitkisel yağ.,Curated_Dict,true
 vegetable_oil_unspecified,Bitkisel yağ (türü belirtilmemiş),,Yağ,Kaynağı belirtilmemiş bitkisel yağ; palm yağı içerebilir.,Curated_Dict,true
 sunflower_oil,Ayçiçek yağı,,Bitkisel yağ,Ayçiçeği tohumundan elde edilen bitkisel yağ.,Curated_Dict,true
+cottonseed_oil,Pamuk yağı,,Bitkisel yağ,Pamuk tohumundan elde edilen bitkisel yağ.,Curated_Dict,true
+corn_oil,Mısır yağı,,Bitkisel yağ,Mısırdan elde edilen bitkisel yağ.,Curated_Dict,true
 olive_oil,Zeytinyağı,,Bitkisel yağ,Zeytin meyvesinden elde edilen bitkisel yağ.,Curated_Dict,true
 canola_oil,Kanola / Kolza yağı,,Bitkisel yağ,Bitkisel sıvı yağ.,Curated_Dict,true
 coconut_oil,Hindistan cevizi yağı,,Bitkisel yağ,Hindistan cevizinden elde edilen bitkisel yağ.,Curated_Dict,true

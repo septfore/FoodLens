@@ -19,7 +19,7 @@ import re
 
 from app.services.text_normalizer import extract_e_numbers, normalize_for_match
 
-RULES_VERSION = "2026.12.1"
+RULES_VERSION = "2026.12.2"
 
 # Sülfit E-kod aralığı (TGK Ek-1): E220–E228 tümü kükürt dioksit/sülfit grubundadır.
 _SULPHITE_E_NUMBERS = {f"E{n}" for n in range(220, 229)}
