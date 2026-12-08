@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from functools import lru_cache
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -34,6 +35,8 @@ from app.services.rule_engine import RESTRICTION_NAMES_TR
 logger = logging.getLogger(__name__)
 
 _VALID_RESTRICTION_CODES = frozenset(RESTRICTION_NAMES_TR.keys())
+_SAFE_BARCODE_RE = re.compile(r"^\d{8,14}$")
+_SAFE_CATEGORY_TAG_RE = re.compile(r"^[a-z0-9:_-]{2,80}$")
 
 
 class SupabaseDatabaseClient:
@@ -198,6 +201,8 @@ class SupabaseDatabaseClient:
 
     async def get_product_by_barcode(self, barcode: str) -> ProductResponse | None:
         """Barkoda göre ortak ürün, besin değerleri ve alerjen beyanlarını getirir."""
+        if not _SAFE_BARCODE_RE.fullmatch(barcode):
+            return None
         response = await self._request(
             "GET",
             "/rest/v1/products",
@@ -219,7 +224,11 @@ class SupabaseDatabaseClient:
         limit: int = 100,
     ) -> list[ProductResponse]:
         """Verilen kategori etiketlerinden birine uyan ortak ürünleri getirir."""
-        cleaned_tags = [t.strip() for t in category_tags if t and t.strip()]
+        cleaned_tags = [
+            t.strip().lower()
+            for t in category_tags
+            if t and _SAFE_CATEGORY_TAG_RE.fullmatch(t.strip().lower())
+        ]
         if not cleaned_tags:
             return []
 

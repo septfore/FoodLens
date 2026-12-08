@@ -27,5 +27,14 @@ Tarayıcıda kontrol:
 
 ```powershell
 cd backend
-.\.venv\Scripts\python -m pytest
+.\.venv\Scripts\python -m pytest -v
 ```
+
+## Demo ürünleri Supabase'e yükleme (tek seferlik)
+
+```powershell
+cd backend
+.\.venv\Scripts\python -m scripts.seed_products
+```
+
+*(İsteğe bağlı olarak `--fetch-off --per-category 5` eklenerek Open Food Facts Türkiye ürünlerinden hız sınırına uygun ek örnekler çekilebilir.)*

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     # Yerel geliştirmede Android emülatörü veya tarayıcı testleri için izinli kaynaklar.
     cors_allowed_origins: list[str] = ["*"]
+    # Temel API hız sınırı (dakikada istemci başına en fazla POST isteği; 0 = kapalı).
+    api_rate_limit_per_minute: int = 60
 
     # Open Food Facts API v2 ayarları (her istekte tanımlayıcı User-Agent zorunludur).
     off_base_url: str = "https://world.openfoodfacts.org"

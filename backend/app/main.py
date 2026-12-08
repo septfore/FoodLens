@@ -1,12 +1,15 @@
 """FoodWise FastAPI uygulamasının ana giriş noktası."""
 
+from collections import deque
+import time
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.errors import AppError
 from app.routers.alternatives import router as alternatives_router
 from app.routers.analyses import router as analyses_router
@@ -33,9 +36,9 @@ def _error_json(
     return JSONResponse(status_code=status_code, content=payload.model_dump())
 
 
-def create_app() -> FastAPI:
+def create_app(settings_override: Settings | None = None) -> FastAPI:
     """FastAPI uygulama örneğini oluşturur ve yapılandırır."""
-    settings = get_settings()
+    settings = settings_override or get_settings()
 
     app = FastAPI(
         title="FoodWise API",
@@ -53,6 +56,42 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
+
+    # Temel istemci bazlı POST hız sınırı + HTTP güvenlik başlıkları
+    post_request_windows: dict[str, deque[float]] = {}
+    max_post_rpm = settings.api_rate_limit_per_minute
+
+    @app.middleware("http")
+    async def security_headers_and_rate_limit(request: Request, call_next):
+        if max_post_rpm > 0 and request.method == "POST":
+            client_ip = request.client.host if request.client else "unknown"
+            now = time.monotonic()
+            window = post_request_windows.setdefault(client_ip, deque())
+            while window and (now - window[0]) >= 60.0:
+                window.popleft()
+            if len(window) >= max_post_rpm:
+                resp = _error_json(
+                    status_code=429,
+                    code="RATE_LIMITED",
+                    message=(
+                        "Çok fazla istek gönderildi. Lütfen bir dakika sonra "
+                        "tekrar deneyin."
+                    ),
+                )
+                resp.headers["Retry-After"] = "60"
+                resp.headers["X-Content-Type-Options"] = "nosniff"
+                resp.headers["X-Frame-Options"] = "DENY"
+                resp.headers["Referrer-Policy"] = "no-referrer"
+                return resp
+            window.append(now)
+
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/v1/analyses"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:

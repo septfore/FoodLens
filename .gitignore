@@ -25,6 +25,7 @@ mobile/dart_defines*.json
 build/
 coverage/
 *.g.dart.tmp
+devtools_options.yaml
 
 # ---------- Android ----------
 **/android/.gradle/

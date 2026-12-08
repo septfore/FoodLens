@@ -23,9 +23,9 @@ AiStatusKind = Literal["used", "skipped", "failed"]
 
 class AnalysisRequest(BaseModel):
     input_type: AnalysisInputType
-    barcode: str | None = None
-    product_name: str | None = None
-    ingredients_text: str | None = None
+    barcode: str | None = Field(default=None, max_length=32)
+    product_name: str | None = Field(default=None, max_length=200)
+    ingredients_text: str | None = Field(default=None, max_length=8000)
     text_confirmed_by_user: bool = True
     restrictions: list[UserRestrictionInput] = Field(
         default_factory=list,

@@ -42,7 +42,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aşama 9'),
+              label: const Text('v1.0'),
             ),
           ),
         ],

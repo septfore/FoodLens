@@ -1001,4 +1001,78 @@ void main() {
       expect(find.text('Analiz Geçmişi (4)'), findsOneWidget);
     });
   });
+
+  group('Aşama 9-10 tam veri silme ve yeni ekran akışı testleri', () {
+    testWidgets(
+      'Profili sıfırlama hem yerel profili hem analiz geçmişini tamamen siler',
+      (tester) async {
+        final profileStorage = InMemoryProfileStorage(
+          initial: _completedProfile(),
+        );
+        final historyStorage = InMemoryHistoryStorage(
+          initial: MockData.initialAnalyses(),
+        );
+
+        await tester.pumpWidget(
+          FoodWiseApp(
+            profileStorage: profileStorage,
+            historyStorage: historyStorage,
+            healthRepository: _okHealthRepository(),
+            productRepository: _mockProductRepository(),
+            analysisRepository: _mockAnalysisRepository(),
+            ocrService: _FakeOcrService(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Profil'));
+        await tester.pumpAndSettle();
+
+        final resetBtn = find.text('Profili Sıfırla ve Yeniden Kur');
+        await tester.scrollUntilVisible(
+          resetBtn,
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(resetBtn);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Sıfırla'));
+        await tester.pumpAndSettle();
+
+        // Kurulum ekranına geri dönmüş ve tüm yerel veriler temizlenmiş olmalı
+        expect(find.text('Profilini Oluştur (1/2)'), findsOneWidget);
+        expect((await profileStorage.loadProfile()).onboardingCompleted, isFalse);
+        expect(await historyStorage.loadAll(), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'Ana sayfadan Eksik Ürün / Besin Verisi Ekle formu açılır ve geçersiz barkodu engeller',
+      (tester) async {
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpAndSettle();
+
+        final contribCard = find.text('Eksik Ürün / Besin Verisi Ekle');
+        await tester.scrollUntilVisible(contribCard, 200);
+        await tester.ensureVisible(contribCard);
+        await tester.pumpAndSettle();
+        await tester.tap(contribCard);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Eksik Ürün / Besin Ekle'), findsOneWidget);
+
+        final saveBtn = find.text('Kaydet ve Analiz Et');
+        await tester.scrollUntilVisible(
+          saveBtn,
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(saveBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('8 ile 14 hane arasında rakam girin.'), findsOneWidget);
+      },
+    );
+  });
 }

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.product import (
     NutritionBasis,
@@ -14,6 +15,19 @@ from app.schemas.product import (
 )
 from app.schemas.restriction import UserRestrictionInput
 
+_CATEGORY_TAG_PATTERN = re.compile(r"^[a-z0-9:_-]{2,80}$")
+
+
+def _validate_category_tag(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip().lower()
+    if not cleaned:
+        return None
+    if not _CATEGORY_TAG_PATTERN.fullmatch(cleaned):
+        raise ValueError("Geçersiz kategori etiketi biçimi.")
+    return cleaned
+
 
 class AlternativesRequest(BaseModel):
     """Barkod bazlı alternatif sorgusu için istek gövdesi."""
@@ -22,20 +36,33 @@ class AlternativesRequest(BaseModel):
         default_factory=list,
         max_length=50,
     )
-    category_tag: str | None = None
+    category_tag: str | None = Field(default=None, max_length=80)
+
+    @field_validator("category_tag")
+    @classmethod
+    def _check_category_tag(cls, value: str | None) -> str | None:
+        return _validate_category_tag(value)
 
 
 class CategoryAlternativesRequest(BaseModel):
     """Barkodsuz (ör. etiket fotoğrafı) analizler için kategori bazlı alternatif sorgusu."""
 
-    category_tag: str = Field(..., min_length=2, max_length=100)
+    category_tag: str = Field(..., min_length=2, max_length=80)
     comparison_basis: Literal["per_100g", "per_100ml"] | None = None
     target_nutrition: NutritionFactsItem | None = None
-    exclude_barcode: str | None = None
+    exclude_barcode: str | None = Field(default=None, max_length=32)
     restrictions: list[UserRestrictionInput] = Field(
         default_factory=list,
         max_length=50,
     )
+
+    @field_validator("category_tag")
+    @classmethod
+    def _check_category_tag(cls, value: str) -> str:
+        validated = _validate_category_tag(value)
+        if not validated:
+            raise ValueError("Kategori etiketi zorunludur.")
+        return validated
 
 
 class NutritionDiffOut(BaseModel):
@@ -91,8 +118,16 @@ class ProductContributionRequest(BaseModel):
     barcode: str = Field(..., min_length=8, max_length=20)
     name: str = Field(..., min_length=2, max_length=160)
     brand: str | None = Field(default=None, max_length=120)
-    category_tag: str = Field(..., min_length=2, max_length=100)
+    category_tag: str = Field(..., min_length=2, max_length=80)
     quantity_value: float | None = Field(default=None, gt=0, le=100000)
+
+    @field_validator("category_tag")
+    @classmethod
+    def _check_category_tag(cls, value: str) -> str:
+        validated = _validate_category_tag(value)
+        if not validated:
+            raise ValueError("Kategori etiketi zorunludur.")
+        return validated
     quantity_unit: Literal["g", "ml"] = "g"
     ingredients_text: str = Field(..., min_length=2, max_length=4000)
     ingredients_lang: Literal["tr", "en"] = "tr"
