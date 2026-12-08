@@ -42,7 +42,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             child: Chip(
               visualDensity: VisualDensity.compact,
-              label: const Text('Aşama 8'),
+              label: const Text('Aşama 9'),
             ),
           ),
         ],
@@ -155,6 +155,16 @@ class HomeScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).pushNamed(
               AppRoutes.labelInput,
               arguments: false,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _ActionCard(
+            icon: Icons.add_box_outlined,
+            title: 'Eksik Ürün / Besin Verisi Ekle',
+            subtitle:
+                'Bulunmayan ürün veya besin değerlerini ortak kataloğa kaydedin',
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRoutes.contributeProduct,
             ),
           ),
           const SizedBox(height: 24),

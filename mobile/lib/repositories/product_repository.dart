@@ -1,7 +1,12 @@
 import '../core/api_client.dart';
+import '../models/alternative.dart';
+import '../models/analysis_result.dart';
+import '../models/enums.dart';
 import '../models/product.dart';
+import '../models/user_restriction.dart';
 
-/// Barkod ile ürün verisini backend üzerinden getiren repository.
+/// Barkod sorgulama, ortak ürün/besin katkısı ve alternatif ürün karşılaştırma
+/// uç noktalarını yöneten repository.
 class ProductRepository {
   const ProductRepository(this._apiClient);
 
@@ -11,5 +16,97 @@ class ProductRepository {
     final cleaned = barcode.replaceAll(RegExp(r'[\s\-]'), '');
     final json = await _apiClient.getJson('/v1/products/$cleaned');
     return Product.fromJson(json);
+  }
+
+  /// Eksik ürün ve besin değerlerini ortak kataloğa (`POST /v1/products`) kaydeder.
+  Future<ProductContributionResult> contributeProduct({
+    required String barcode,
+    required String name,
+    String? brand,
+    required String categoryTag,
+    double? quantityValue,
+    required String quantityUnit,
+    required String ingredientsText,
+    double? energyKcal,
+    double? fatG,
+    double? saturatedFatG,
+    double? carbohydratesG,
+    double? sugarsG,
+    double? fiberG,
+    double? proteinG,
+    double? saltG,
+  }) async {
+    final cleaned = barcode.replaceAll(RegExp(r'[\s\-]'), '');
+    final json = await _apiClient.postJson(
+      '/v1/products',
+      body: {
+        'barcode': cleaned,
+        'name': name.trim(),
+        if (brand != null && brand.trim().isNotEmpty) 'brand': brand.trim(),
+        'category_tag': categoryTag,
+        'quantity_value': ?quantityValue,
+        'quantity_unit': quantityUnit,
+        'ingredients_text': ingredientsText.trim(),
+        'ingredients_lang': 'tr',
+        'energy_kcal': ?energyKcal,
+        'fat_g': ?fatG,
+        'saturated_fat_g': ?saturatedFatG,
+        'carbohydrates_g': ?carbohydratesG,
+        'sugars_g': ?sugarsG,
+        'fiber_g': ?fiberG,
+        'protein_g': ?proteinG,
+        'salt_g': ?saltG,
+      },
+    );
+    return ProductContributionResult.fromJson(json);
+  }
+
+  /// Barkodlu bir ürün için kullanıcının kısıtlamalarına göre filtrelenmiş
+  /// alternatifleri getirir (`POST /v1/products/{barcode}/alternatives`).
+  Future<AlternativesComparison> fetchAlternativesForBarcode({
+    required String barcode,
+    required List<UserRestriction> restrictions,
+    String? categoryTag,
+    int limit = 5,
+  }) async {
+    final cleaned = barcode.replaceAll(RegExp(r'[\s\-]'), '');
+    final json = await _apiClient.postJson(
+      '/v1/products/$cleaned/alternatives?limit=$limit',
+      body: {
+        'restrictions': [for (final r in restrictions) r.toApiInputJson()],
+        if (categoryTag != null && categoryTag.isNotEmpty)
+          'category_tag': categoryTag,
+      },
+    );
+    return AlternativesComparison.fromJson(json);
+  }
+
+  /// Barkodsuz etiket/manuel analizler için seçilen kategorideki alternatifleri
+  /// getirir (`POST /v1/alternatives`).
+  Future<AlternativesComparison> fetchAlternativesByCategory({
+    required String categoryTag,
+    required List<UserRestriction> restrictions,
+    NutritionBasis? comparisonBasis,
+    NutritionInfo? targetNutrition,
+    String? excludeBarcode,
+    int limit = 5,
+  }) async {
+    final basisApi = switch (comparisonBasis) {
+      NutritionBasis.per100g => 'per_100g',
+      NutritionBasis.per100ml => 'per_100ml',
+      _ => null,
+    };
+    final json = await _apiClient.postJson(
+      '/v1/alternatives?limit=$limit',
+      body: {
+        'category_tag': categoryTag,
+        'comparison_basis': ?basisApi,
+        if (targetNutrition != null) 'target_nutrition': targetNutrition.toJson(),
+        if (excludeBarcode != null && excludeBarcode.isNotEmpty)
+          'exclude_barcode': excludeBarcode,
+        'restrictions': [for (final r in restrictions) r.toApiInputJson()],
+      },
+    );
+    return AlternativesComparison.fromJson(json);
   }
 }

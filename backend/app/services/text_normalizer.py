@@ -36,6 +36,7 @@ _TRACE_PATTERNS = (
     re.compile(r"\biz\s+miktarda\b"),
     re.compile(r"\bizi\s+icerebilir\b"),
     re.compile(r"\bayni\s+(?:hatta|tesiste|fabrikada)\b"),
+    re.compile(r"\b(?:isleyen|islenen)\s+(?:hatta|tesiste|fabrikada)\b"),
     re.compile(r"\bcapraz\s+bulasma\b"),
     re.compile(r"\bmay\s+contain\b"),
     re.compile(r"\btraces?\s*(?:of|:)\b"),

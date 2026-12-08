@@ -70,6 +70,7 @@ class AnalysisResponse(BaseModel):
     product_name: str
     brand: str | None = None
     barcode: str | None = None
+    category_tag: str | None = None
     input_type: AnalysisInputType
     overall_status: OverallAnalysisStatus
     status_label_tr: str

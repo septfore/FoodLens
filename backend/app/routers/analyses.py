@@ -41,6 +41,8 @@ from app.services.dictionary_loader import (
 )
 from app.services.gemini_client import GeminiClient
 from app.services.off_client import OpenFoodFactsClient
+from app.services.off_normalizer import normalize_barcode
+from app.services.product_store import ProductCatalogStore, get_product_store
 from app.services.rule_engine import EngineEvaluation, evaluate_product_ingredients
 
 router = APIRouter(prefix="/v1/analyses", tags=["Analiz"])
@@ -153,6 +155,7 @@ DEFAULT_DISCLAIMER_TR = (
 async def create_analysis(
     body: AnalysisRequest,
     off_client: OpenFoodFactsClient = Depends(get_off_client),
+    product_store: ProductCatalogStore = Depends(get_product_store),
     dictionary: IngredientDictionary = Depends(get_ingredient_dictionary),
     gemini_client: GeminiClient = Depends(get_gemini_client),
 ) -> AnalysisResponse:
@@ -167,14 +170,34 @@ async def create_analysis(
                 message="Barkod analizi için barkod numarası gereklidir.",
             )
 
-        product = await off_client.fetch_product(body.barcode)
+        cleaned_barcode = normalize_barcode(body.barcode)
+        stored_product = (
+            await product_store.get_by_barcode(cleaned_barcode)
+            if cleaned_barcode is not None
+            else None
+        )
+        if stored_product is not None and stored_product.source.type == "curated":
+            product = stored_product
+        else:
+            try:
+                product = await off_client.fetch_product(body.barcode)
+            except AppError:
+                if stored_product is not None:
+                    product = stored_product
+                else:
+                    raise
+
         deterministic = evaluate_product_ingredients(
             ingredients_text=product.ingredients_text,
             restrictions=body.restrictions,
             dictionary=dictionary,
             declared_allergens=product.declared_allergens,
             text_confirmed_by_user=True,
-            source_text_label_tr="Open Food Facts etiket metni",
+            source_text_label_tr=(
+                product.source.label_tr
+                if product.source.type == "curated"
+                else "Open Food Facts etiket metni"
+            ),
         )
         evaluation, ai_meta = await _maybe_enhance_with_gemini(
             input_type="barcode",
@@ -208,6 +231,7 @@ async def create_analysis(
             product_name=product.name,
             brand=product.brand,
             barcode=product.barcode,
+            category_tag=product.category_tag,
             input_type="barcode",
             evaluation=evaluation,
             ai_meta=ai_meta,
@@ -287,6 +311,7 @@ async def create_analysis(
         product_name=product_name,
         brand=None,
         barcode=body.barcode.strip() if body.barcode and body.barcode.strip() else None,
+        category_tag=None,
         input_type=body.input_type,
         evaluation=evaluation,
         ai_meta=ai_meta,
@@ -313,6 +338,7 @@ def _to_response(
     product_name: str,
     brand: str | None,
     barcode: str | None,
+    category_tag: str | None,
     input_type: str,
     evaluation,
     ai_meta: AiMetaOut,
@@ -327,6 +353,7 @@ def _to_response(
         product_name=product_name,
         brand=brand,
         barcode=barcode,
+        category_tag=category_tag,
         input_type=input_type,  # type: ignore[arg-type]
         overall_status=evaluation.overall_status,  # type: ignore[arg-type]
         status_label_tr=evaluation.status_label_tr,

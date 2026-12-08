@@ -61,3 +61,33 @@ def test_missing_schema_returns_clear_503_message() -> None:
     response = client.get("/v1/restrictions")
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "SCHEMA_NOT_MIGRATED"
+
+
+def test_sb_secret_key_uses_apikey_header_without_bearer() -> None:
+    captured_headers: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_headers.update(dict(request.headers))
+        return httpx.Response(200, json=[])
+
+    client = _client_with_mock_db(handler)
+    response = client.get("/v1/restrictions")
+    assert response.status_code == 200
+    assert captured_headers.get("apikey") == "sb_secret_test"
+    assert "authorization" not in captured_headers
+
+
+def test_missing_unique_constraint_42p10_returns_clear_guidance() -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={
+                "code": "42P10",
+                "message": "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+            },
+        )
+
+    client = _client_with_mock_db(handler)
+    response = client.get("/v1/restrictions")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "SCHEMA_CONSTRAINT_MISSING"

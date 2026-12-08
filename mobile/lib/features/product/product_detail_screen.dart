@@ -10,9 +10,11 @@ import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
 import '../../models/product.dart';
 import '../../repositories/analysis_repository.dart';
+import '../alternatives/alternatives_screen.dart';
 import '../history/history_view_model.dart';
 import '../label_input/label_input_screen.dart';
 import '../profile/profile_view_model.dart';
+import 'contribute_product_screen.dart';
 
 /// Backend / Open Food Facts üzerinden gelen canlı ürün verisini gösterir ve
 /// kullanıcının yerel profiline göre deterministik analizi başlatır.
@@ -351,12 +353,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: Text(
-                  'Bu ürün için doğrulanmış ölçü birimine sahip besin değeri '
-                  'verisi bulunmuyor.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bu ürün için doğrulanmış ölçü birimine sahip besin değeri '
+                      'verisi bulunmuyor.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.tonalIcon(
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        AppRoutes.contributeProduct,
+                        arguments: ContributeProductArgs.fromProduct(product),
+                      ),
+                      icon: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Eksik Besin Verisini Tamamla'),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -370,7 +386,39 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
               const SizedBox(height: 10),
             ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.alternatives,
+                    arguments: AlternativesArgs(
+                      barcode: product.barcode,
+                      productName: product.name,
+                      categoryTag: product.categoryTag,
+                      targetNutrition: product.nutrition.firstOrNull,
+                    ),
+                  ),
+                  icon: const Icon(Icons.compare_arrows, size: 18),
+                  label: const Text('Alternatifler'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.contributeProduct,
+                    arguments: ContributeProductArgs.fromProduct(product),
+                  ),
+                  icon: const Icon(Icons.edit_note_outlined, size: 18),
+                  label: const Text('Veriyi Düzenle'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
 
           // 5. Atıf ve tıbbi uyarı
           if (product.source.attribution != null) ...[

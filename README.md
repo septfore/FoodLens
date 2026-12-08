@@ -25,9 +25,9 @@ Ayrıntılı tasarım: [docs/teknik_analiz.md](docs/teknik_analiz.md)
 
 | Klasör | İçerik | Durum |
 |---|---|---|
-| `mobile/` | Flutter uygulaması (Android Studio'da bu klasör açılır) | Aşama 1–8 ✅ |
-| `backend/` | Python + FastAPI servisi (OFF + kural motoru + Gemini) | Aşama 2–7 ✅ |
-| `database/` | SQL migrasyonları ve tohum verileri (alerjenler, eşanlamlılar) | Aşama 4–7 ✅ |
+| `mobile/` | Flutter uygulaması (Android Studio'da bu klasör açılır) | Aşama 1–9 ✅ |
+| `backend/` | Python + FastAPI servisi (OFF + kural motoru + Gemini + alternatifler) | Aşama 2–9 ✅ |
+| `database/` | SQL migrasyonları ve tohum verileri (alerjenler, eşanlamlılar, demo ürünler) | Aşama 4–9 ✅ |
 | `docs/` | Tasarım belgeleri | ✅ |
 
 ## Geliştirme ortamı gereksinimleri

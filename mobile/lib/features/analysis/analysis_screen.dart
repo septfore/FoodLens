@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/router.dart';
 import '../../core/widgets/data_quality_badge.dart';
 import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/rename_analysis_dialog.dart';
@@ -8,7 +9,9 @@ import '../../core/widgets/source_chip.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
+import '../alternatives/alternatives_screen.dart';
 import '../history/history_view_model.dart';
+import '../product/contribute_product_screen.dart';
 
 /// Tek bir ürün analizinin ayrıntılı sonuç ekranı.
 ///
@@ -259,39 +262,61 @@ class AnalysisScreen extends StatelessWidget {
           // 7. Besin değerleri ve genel göstergeler
           _SectionTitle(title: 'Besin Değerleri'),
           const SizedBox(height: 8),
-          if (analysis.nutrition == null)
+          if (current.nutrition == null)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: Text(
-                  'Bu ürün için besin değeri verisi bulunmuyor.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bu ürün için besin değeri verisi bulunmuyor.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.tonalIcon(
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        AppRoutes.contributeProduct,
+                        arguments: ContributeProductArgs(
+                          barcode: current.barcode,
+                          productName: current.productName,
+                          brand: current.brand,
+                          categoryTag: current.categoryTag,
+                          ingredientsText: current.ingredients
+                              .map((i) => i.rawText)
+                              .join(', '),
+                        ),
+                      ),
+                      icon: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Eksik Besin / Ürün Verisini Ekle'),
+                    ),
+                  ],
                 ),
               ),
             )
           else
             _NutritionCard(
-              nutrition: analysis.nutrition!,
-              nutriScoreGrade: analysis.nutriScoreGrade,
-              novaGroup: analysis.novaGroup,
+              nutrition: current.nutrition!,
+              nutriScoreGrade: current.nutriScoreGrade,
+              novaGroup: current.novaGroup,
             ),
           const SizedBox(height: 16),
 
-          // 8. Alternatif ürünler (Aşama 9'da aktif olacak)
-          OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Aynı kategoride alternatif karşılaştırması Aşama 9\'da eklenecek.',
-                  ),
-                ),
-              );
-            },
+          // 8. Alternatif ürünler (Aşama 9)
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.of(context).pushNamed(
+              AppRoutes.alternatives,
+              arguments: AlternativesArgs(
+                barcode: current.barcode,
+                productName: current.productName,
+                categoryTag: current.categoryTag,
+                targetNutrition: current.nutrition,
+              ),
+            ),
             icon: const Icon(Icons.compare_arrows),
-            label: const Text('Alternatif Ürünleri Karşılaştır (Aşama 9)'),
+            label: const Text('Alternatif Ürünleri Karşılaştır'),
           ),
           const SizedBox(height: 16),
 

@@ -1,0 +1,413 @@
+[
+  {
+    "barcode": "8690000001000",
+    "name": "Kakaolu Bisküvi (Klasik)",
+    "brand": "Örnek Bisküvi",
+    "category_tag": "en:biscuits",
+    "quantity": { "value": 150, "unit": "g", "raw": "150 g" },
+    "ingredients_text": "Buğday unu, şeker, bitkisel yağ (palm), kakao (%4), emülgatör (soya lesitini, E322), kabartıcı (sodyum bikarbonat), tuz. Eser miktarda fındık ve süt içerebilir.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "gluten", "label_tr": "Glüten", "type": "contains", "source": "curated" },
+      { "code": "soy", "label_tr": "Soya", "type": "contains", "source": "curated" },
+      { "code": "nuts", "label_tr": "Sert Kabuklu Yemişler", "type": "traces", "source": "curated" },
+      { "code": "milk", "label_tr": "Süt ve Süt Ürünleri", "type": "traces", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 480,
+        "fat_g": 20.0,
+        "saturated_fat_g": 9.5,
+        "carbohydrates_g": 66.0,
+        "sugars_g": 30.0,
+        "fiber_g": 3.0,
+        "protein_g": 6.0,
+        "salt_g": 0.6
+      }
+    ],
+    "scores": { "nutriscore_grade": "E", "nova_group": 4, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000001001",
+    "name": "Glütensiz Pirinçli Kakaolu Bisküvi",
+    "brand": "Doğa Tahıl",
+    "category_tag": "en:biscuits",
+    "quantity": { "value": 120, "unit": "g", "raw": "120 g" },
+    "ingredients_text": "Pirinç unu, mısır nişastası, hurma ezmesi, ayçiçek yağı, kakao (%6), kabartıcı (sodyum bikarbonat), deniz tuzu.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 420,
+        "fat_g": 12.5,
+        "saturated_fat_g": 2.1,
+        "carbohydrates_g": 70.0,
+        "sugars_g": 16.0,
+        "fiber_g": 5.2,
+        "protein_g": 5.4,
+        "salt_g": 0.4
+      }
+    ],
+    "scores": { "nutriscore_grade": "B", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000001002",
+    "name": "Glütensiz Yulaflı Tarçınlı Bisküvi",
+    "brand": "Doğa Tahıl",
+    "category_tag": "en:biscuits",
+    "quantity": { "value": 130, "unit": "g", "raw": "130 g" },
+    "ingredients_text": "Glütensiz yulaf ezmesi, pirinç unu, hindistan cevizi yağı, hurma ezmesi, tarçın, deniz tuzu.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 438,
+        "fat_g": 15.0,
+        "saturated_fat_g": 6.8,
+        "carbohydrates_g": 64.0,
+        "sugars_g": 19.5,
+        "fiber_g": 6.5,
+        "protein_g": 7.2,
+        "salt_g": 0.35
+      }
+    ],
+    "scores": { "nutriscore_grade": "C", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000001003",
+    "name": "Fındıklı Tam Buğdaylı Bisküvi",
+    "brand": "Anadolu Fırın",
+    "category_tag": "en:biscuits",
+    "quantity": { "value": 140, "unit": "g", "raw": "140 g" },
+    "ingredients_text": "Tam buğday unu, ayçiçek yağı, şeker, fındık (%8), kabartıcı (sodyum bikarbonat), deniz tuzu.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "gluten", "label_tr": "Glüten", "type": "contains", "source": "curated" },
+      { "code": "nuts", "label_tr": "Sert Kabuklu Yemişler", "type": "contains", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 462,
+        "fat_g": 17.5,
+        "saturated_fat_g": 2.4,
+        "carbohydrates_g": 64.0,
+        "sugars_g": 18.0,
+        "fiber_g": 6.8,
+        "protein_g": 8.2,
+        "salt_g": 0.5
+      }
+    ],
+    "scores": { "nutriscore_grade": "B", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000002001",
+    "name": "Fındıklı Sütlü Çikolata",
+    "brand": "Örnek Çikolata",
+    "category_tag": "en:chocolates",
+    "quantity": { "value": 80, "unit": "g", "raw": "80 g" },
+    "ingredients_text": "Şeker, kakao yağı, tam yağlı süt tozu, fındık (%15), kakao kitlesi, emülgatör (soya lesitini), vanilin.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "milk", "label_tr": "Süt ve Süt Ürünleri", "type": "contains", "source": "curated" },
+      { "code": "nuts", "label_tr": "Sert Kabuklu Yemişler", "type": "contains", "source": "curated" },
+      { "code": "soy", "label_tr": "Soya", "type": "contains", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 556,
+        "fat_g": 35.0,
+        "saturated_fat_g": 16.5,
+        "carbohydrates_g": 50.0,
+        "sugars_g": 46.0,
+        "fiber_g": 3.5,
+        "protein_g": 8.5,
+        "salt_g": 0.18
+      }
+    ],
+    "scores": { "nutriscore_grade": "E", "nova_group": 4, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000002002",
+    "name": "Bitter Kakao Tablet (%70, Süt ve Soya İçermez)",
+    "brand": "Saf Kakao",
+    "category_tag": "en:chocolates",
+    "quantity": { "value": 80, "unit": "g", "raw": "80 g" },
+    "ingredients_text": "Kakao kitlesi, kakao yağı, şeker, emülgatör (ayçiçek lesitini), vanilya.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 540,
+        "fat_g": 38.0,
+        "saturated_fat_g": 22.0,
+        "carbohydrates_g": 34.0,
+        "sugars_g": 27.0,
+        "fiber_g": 10.5,
+        "protein_g": 8.0,
+        "salt_g": 0.04
+      }
+    ],
+    "scores": { "nutriscore_grade": "D", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000002003",
+    "name": "Hurmalı Kakao Barı (Rafine Şekersiz, Vegan)",
+    "brand": "Saf Kakao",
+    "category_tag": "en:chocolates",
+    "quantity": { "value": 60, "unit": "g", "raw": "60 g" },
+    "ingredients_text": "Hurma ezmesi, kakao yağı, kakao tozu, hindistan cevizi yağı, deniz tuzu.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 430,
+        "fat_g": 18.0,
+        "saturated_fat_g": 11.0,
+        "carbohydrates_g": 56.0,
+        "sugars_g": 32.0,
+        "fiber_g": 9.0,
+        "protein_g": 4.8,
+        "salt_g": 0.1
+      }
+    ],
+    "scores": { "nutriscore_grade": "C", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000003001",
+    "name": "Tam Yağlı UHT İnek Sütü",
+    "brand": "Örnek Süt Ürünleri",
+    "category_tag": "en:dairy",
+    "quantity": { "value": 1000, "unit": "ml", "raw": "1000 ml" },
+    "ingredients_text": "Pastörize inek sütü.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "milk", "label_tr": "Süt ve Süt Ürünleri", "type": "contains", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100ml",
+        "energy_kcal": 61,
+        "fat_g": 3.3,
+        "saturated_fat_g": 2.1,
+        "carbohydrates_g": 4.7,
+        "sugars_g": 4.7,
+        "fiber_g": 0.0,
+        "protein_g": 3.1,
+        "salt_g": 0.12
+      }
+    ],
+    "scores": { "nutriscore_grade": "B", "nova_group": 1, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000003002",
+    "name": "Laktozsuz Yarım Yağlı Süt",
+    "brand": "Örnek Süt Ürünleri",
+    "category_tag": "en:dairy",
+    "quantity": { "value": 1000, "unit": "ml", "raw": "1000 ml" },
+    "ingredients_text": "Laktozsuz pastörize inek sütü.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "milk", "label_tr": "Süt ve Süt Ürünleri", "type": "contains", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100ml",
+        "energy_kcal": 46,
+        "fat_g": 1.5,
+        "saturated_fat_g": 1.0,
+        "carbohydrates_g": 4.8,
+        "sugars_g": 4.8,
+        "fiber_g": 0.0,
+        "protein_g": 3.2,
+        "salt_g": 0.12
+      }
+    ],
+    "scores": { "nutriscore_grade": "A", "nova_group": 1, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000003003",
+    "name": "Şekersiz Hindistan Cevizi İçeceği",
+    "brand": "Bitkisel Bahçe",
+    "category_tag": "en:dairy",
+    "quantity": { "value": 1000, "unit": "ml", "raw": "1000 ml" },
+    "ingredients_text": "Su, hindistan cevizi sütü, pirinç, deniz tuzu, kıvam artırıcı (guar gam).",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100ml",
+        "energy_kcal": 24,
+        "fat_g": 1.1,
+        "saturated_fat_g": 0.9,
+        "carbohydrates_g": 2.9,
+        "sugars_g": 0.5,
+        "fiber_g": 0.2,
+        "protein_g": 0.3,
+        "salt_g": 0.1
+      }
+    ],
+    "scores": { "nutriscore_grade": "A", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000003004",
+    "name": "Şekersiz Pirinç İçeceği",
+    "brand": "Bitkisel Bahçe",
+    "category_tag": "en:dairy",
+    "quantity": { "value": 1000, "unit": "ml", "raw": "1000 ml" },
+    "ingredients_text": "Su, pirinç, ayçiçek yağı, deniz tuzu.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100ml",
+        "energy_kcal": 47,
+        "fat_g": 1.0,
+        "saturated_fat_g": 0.1,
+        "carbohydrates_g": 9.2,
+        "sugars_g": 4.2,
+        "fiber_g": 0.1,
+        "protein_g": 0.2,
+        "salt_g": 0.09
+      }
+    ],
+    "scores": { "nutriscore_grade": "B", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000003005",
+    "name": "Çilekli Kefir",
+    "brand": "Örnek Süt Ürünleri",
+    "category_tag": "en:dairy",
+    "quantity": { "value": 250, "unit": "ml", "raw": "250 ml" },
+    "ingredients_text": "Laktozsuz pastörize inek sütü, çilek püresi (%8), kefir mayası. Fındık işleyen hatta üretilmiştir.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "milk", "label_tr": "Süt ve Süt Ürünleri", "type": "contains", "source": "curated" },
+      { "code": "nuts", "label_tr": "Sert Kabuklu Yemişler", "type": "traces", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100ml",
+        "energy_kcal": 62,
+        "fat_g": 1.8,
+        "saturated_fat_g": 1.1,
+        "carbohydrates_g": 8.4,
+        "sugars_g": 7.5,
+        "fiber_g": 0.3,
+        "protein_g": 3.1,
+        "salt_g": 0.1
+      }
+    ],
+    "scores": { "nutriscore_grade": "B", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000004001",
+    "name": "Tam Buğday Tost Ekmeği",
+    "brand": "Anadolu Fırın",
+    "category_tag": "en:breads",
+    "quantity": { "value": 500, "unit": "g", "raw": "500 g" },
+    "ingredients_text": "Tam buğday unu, su, maya, ayçiçek yağı, tuz, şeker.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [
+      { "code": "gluten", "label_tr": "Glüten", "type": "contains", "source": "curated" }
+    ],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 248,
+        "fat_g": 3.4,
+        "saturated_fat_g": 0.5,
+        "carbohydrates_g": 43.0,
+        "sugars_g": 3.8,
+        "fiber_g": 6.4,
+        "protein_g": 9.2,
+        "salt_g": 1.2
+      }
+    ],
+    "scores": { "nutriscore_grade": "B", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000004002",
+    "name": "Sade Pirinç Patlağı (Glütensiz)",
+    "brand": "Örnek Tahıl",
+    "category_tag": "en:breads",
+    "quantity": { "value": 100, "unit": "g", "raw": "100 g" },
+    "ingredients_text": "Tam pirinç (%99), deniz tuzu (%1).",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 382,
+        "fat_g": 2.8,
+        "saturated_fat_g": 0.6,
+        "carbohydrates_g": 79.5,
+        "sugars_g": 0.8,
+        "fiber_g": 3.4,
+        "protein_g": 7.9,
+        "salt_g": 1.0
+      }
+    ],
+    "scores": { "nutriscore_grade": "A", "nova_group": 1, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  },
+  {
+    "barcode": "8690000004003",
+    "name": "Glütensiz Pirinç ve Mısır Ekmeği",
+    "brand": "Doğa Tahıl",
+    "category_tag": "en:breads",
+    "quantity": { "value": 350, "unit": "g", "raw": "350 g" },
+    "ingredients_text": "Su, pirinç unu, mısır nişastası, patates nişastası, zeytinyağı, maya, ksantan gam, deniz tuzu.",
+    "ingredients_lang": "tr",
+    "declared_allergens": [],
+    "nutrition": [
+      {
+        "basis": "per_100g",
+        "energy_kcal": 240,
+        "fat_g": 4.2,
+        "saturated_fat_g": 0.7,
+        "carbohydrates_g": 45.0,
+        "sugars_g": 1.9,
+        "fiber_g": 4.5,
+        "protein_g": 3.8,
+        "salt_g": 0.95
+      }
+    ],
+    "scores": { "nutriscore_grade": "A", "nova_group": 3, "source": "curated" },
+    "source": "curated",
+    "verification": "curated"
+  }
+]

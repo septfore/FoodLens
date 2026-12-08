@@ -220,6 +220,7 @@ class AnalysisResult {
     required this.productName,
     this.brand,
     this.barcode,
+    this.categoryTag,
     required this.inputType,
     required this.overallStatus,
     required this.findings,
@@ -245,6 +246,7 @@ class AnalysisResult {
   final String productName;
   final String? brand;
   final String? barcode;
+  final String? categoryTag;
   final AnalysisInputType inputType;
   final AnalysisStatus overallStatus;
   final List<RestrictionFinding> findings;
@@ -273,6 +275,7 @@ class AnalysisResult {
       productName: productName ?? this.productName,
       brand: brand,
       barcode: barcode,
+      categoryTag: categoryTag,
       inputType: inputType,
       overallStatus: overallStatus,
       findings: findings,
@@ -301,6 +304,7 @@ class AnalysisResult {
     'product_name': productName,
     'brand': brand,
     'barcode': barcode,
+    'category_tag': categoryTag,
     'input_type': _inputTypeToApi(inputType),
     'overall_status': _statusToApi(overallStatus),
     'restriction_findings': [for (final f in findings) f.toJson()],
@@ -355,6 +359,7 @@ class AnalysisResult {
       productName: json['product_name'] as String? ?? 'Ürün Analizi',
       brand: json['brand'] as String?,
       barcode: json['barcode'] as String?,
+      categoryTag: json['category_tag'] as String?,
       inputType: _inputTypeFromApi(json['input_type'] as String?),
       overallStatus: _statusFromApi(json['overall_status'] as String?),
       findings: rawFindings is List

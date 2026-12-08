@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../core/widgets/error_view.dart';
+import '../features/alternatives/alternatives_screen.dart';
 import '../features/analysis/analysis_screen.dart';
 import '../features/label_input/label_input_screen.dart';
+import '../features/product/contribute_product_screen.dart';
 import '../features/product/product_detail_screen.dart';
 import '../features/scan/scan_screen.dart';
 import '../features/shell/app_root_gate.dart';
@@ -18,6 +20,8 @@ class AppRoutes {
   static const String productDetail = '/product';
   static const String labelInput = '/label-input';
   static const String analysis = '/analysis';
+  static const String alternatives = '/alternatives';
+  static const String contributeProduct = '/contribute-product';
 }
 
 /// İsimli rota geçişlerini yöneten merkezi yönlendirici.
@@ -80,6 +84,24 @@ class AppRouter {
         return _notFoundRoute(
           settings,
           'Analiz sonucu yüklenemedi (eksik parametre).',
+        );
+
+      case AppRoutes.alternatives:
+        final args = settings.arguments is AlternativesArgs
+            ? settings.arguments! as AlternativesArgs
+            : const AlternativesArgs();
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => AlternativesScreen(args: args),
+        );
+
+      case AppRoutes.contributeProduct:
+        final args = settings.arguments is ContributeProductArgs
+            ? settings.arguments! as ContributeProductArgs
+            : null;
+        return MaterialPageRoute<bool?>(
+          settings: settings,
+          builder: (_) => ContributeProductScreen(args: args),
         );
 
       default:

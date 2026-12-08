@@ -5,6 +5,7 @@ import '../../config/router.dart';
 import '../../core/widgets/loading_view.dart';
 import '../../repositories/product_repository.dart';
 import '../label_input/label_input_screen.dart';
+import '../product/contribute_product_screen.dart';
 import 'barcode_camera_view.dart';
 import 'scan_view_model.dart';
 
@@ -216,6 +217,20 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
                         label: const Text('Bu Barkodla Etiket Gir'),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pushNamed(
+                          AppRoutes.contributeProduct,
+                          arguments: ContributeProductArgs(
+                            barcode: vm.lastBarcode,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_box_outlined),
+                        label: const Text('Ürünü ve Besin Değerlerini Ekle'),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -287,6 +302,24 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
               _QuickBarcodeChip(
                 label: '3017620422003 (Nutella · 100g)',
                 barcode: '3017620422003',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8690000001000 (Kakaolu Bisküvi · Demo 100g)',
+                barcode: '8690000001000',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8690000003001 (Tam Yağlı Süt · Demo 100ml)',
+                barcode: '8690000003001',
                 enabled: !isLoading,
                 onTap: (code) {
                   _barcodeController.text = code;

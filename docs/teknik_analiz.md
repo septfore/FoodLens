@@ -653,6 +653,9 @@ sequenceDiagram
 
 **Aday havuzunun doldurulması:** OFF hız sınırları nedeniyle anlık arama yapılmaz. Demo için 3–4 kategori (ör. bisküvi, çikolata, süt ürünleri, ekmek) sınırlı bir tohum betiğiyle (Türkiye ürünleri filtresiyle, hız sınırına uyarak) bir kez yüklenir; kullanıcı sorgularıyla havuz zamanla büyür.
 
+> [!NOTE]
+> **Gelecek Geliştirme Notu (Marka Bazlı Aynı Ürün Karşılaştırması):** Geniş kategori karşılaştırmasına ek olarak, aynı ürün tipindeki ve paket boyutundaki farklı markaların (ör. *200 ml Sade Süt* için Marka A vs Marka B) hem sayısal besin farkları hem de deterministik içerik/katkı farkları (*"yağ daha az, palm yağı / E-kod yok"*) üzerinden karşılaştırılması ve kullanıcının kendi marka veri setini oluşturma altyapısı [marka_bazli_karsilastirma_notu.md](marka_bazli_karsilastirma_notu.md) belgesinde ayrıntılı olarak tasarlanmıştır.
+
 ---
 
 ## Kişisel Veri ve KVKK Tasarımı
