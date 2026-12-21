@@ -9,6 +9,7 @@ import '../../models/enums.dart';
 import '../../models/product.dart';
 import '../../repositories/analysis_repository.dart';
 import '../../repositories/product_repository.dart';
+import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 
@@ -19,6 +20,7 @@ class ContributeProductArgs {
     this.productName,
     this.brand,
     this.categoryTag,
+    this.productGroupKey,
     this.quantityValue,
     this.quantityUnit,
     this.ingredientsText,
@@ -29,6 +31,7 @@ class ContributeProductArgs {
   final String? productName;
   final String? brand;
   final String? categoryTag;
+  final String? productGroupKey;
   final double? quantityValue;
   final String? quantityUnit;
   final String? ingredientsText;
@@ -47,6 +50,7 @@ class ContributeProductArgs {
       productName: product.name,
       brand: product.brand,
       categoryTag: product.categoryTag,
+      productGroupKey: product.productGroupKey,
       quantityValue: product.quantity?.value,
       quantityUnit: product.quantity?.unit,
       ingredientsText: product.ingredientsText,
@@ -57,6 +61,9 @@ class ContributeProductArgs {
 
 /// Kullanıcının OFF'ta bulunmayan veya besin/içerik verisi eksik ürünleri
 /// ortak Supabase kataloğuna ekleyip/tamamlamasını sağlayan ekran.
+///
+/// Marka karşılaştırma grubu seçimi ve cihaz içi OCR ile hızlı etiket okuma
+/// destekler.
 class ContributeProductScreen extends StatefulWidget {
   const ContributeProductScreen({
     super.key,
@@ -88,8 +95,10 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
   late final TextEditingController _saltController;
 
   late String _categoryTag;
+  String? _productGroupKey;
   late String _quantityUnit;
   bool _isSaving = false;
+  bool _isScanningOcr = false;
   String? _errorMessage;
 
   @override
@@ -106,14 +115,20 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
       text: a?.ingredientsText ?? '',
     );
 
+    final matchedGroup = ProductGroupOption.findByKey(a?.productGroupKey);
+    _productGroupKey = matchedGroup?.key;
+
     final knownTags = {
       for (final opt in ProductCategoryOption.standard) opt.tag,
     };
     _categoryTag =
         (a?.categoryTag != null && knownTags.contains(a!.categoryTag))
         ? a.categoryTag!
-        : ProductCategoryOption.standard.first.tag;
-    _quantityUnit = a?.quantityUnit == 'ml' ? 'ml' : 'g';
+        : (matchedGroup?.parentCategoryTag ??
+              ProductCategoryOption.standard.first.tag);
+    _quantityUnit = a?.quantityUnit == 'ml' || matchedGroup?.expectedUnit == 'ml'
+        ? 'ml'
+        : 'g';
 
     final n = a?.nutrition;
     _energyController = TextEditingController(
@@ -169,6 +184,77 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
     return double.tryParse(cleaned);
   }
 
+  void _onGroupChanged(String? groupKey) {
+    final group = ProductGroupOption.findByKey(groupKey);
+    setState(() {
+      _productGroupKey = group?.key;
+      if (group != null) {
+        _categoryTag = group.parentCategoryTag;
+        _quantityUnit = group.expectedUnit;
+        if (_quantityController.text.trim().isEmpty &&
+            group.targetPackValue != null) {
+          _quantityController.text = _fmtNum(group.targetPackValue!);
+        }
+      }
+    });
+  }
+
+  Future<void> _scanIngredientsWithOcr(OcrSource source) async {
+    if (_isScanningOcr || _isSaving) return;
+    setState(() => _isScanningOcr = true);
+    try {
+      final ocrService = context.read<OcrService>();
+      final result = await ocrService.captureAndRecognize(source);
+      if (!mounted || result == null) return;
+
+      if (!result.hasReadableText) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Fotoğraftan okunabilir içerik metni çıkarılamadı. '
+              'Daha net ışıkta tekrar deneyebilir veya metni yazabilirsiniz.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _ingredientsController.text = result.cleaned.suggestedText;
+        if (_nameController.text.trim().isEmpty &&
+            result.cleaned.suggestedProductName != null &&
+            result.cleaned.suggestedProductName!.trim().isNotEmpty) {
+          _nameController.text = result.cleaned.suggestedProductName!.trim();
+        }
+      });
+
+      final hint = result.cleaned.suspiciousHints.isNotEmpty
+          ? ' Lütfen metni ambalajla kontrol edin.'
+          : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('İçindekiler metni OCR ile dolduruldu.$hint'),
+        ),
+      );
+    } on OcrException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('OCR okuma sırasında beklenmeyen bir sorun oluştu.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isScanningOcr = false);
+      }
+    }
+  }
+
   Future<void> _submit({required bool analyzeAfterSave}) async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -179,11 +265,14 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
 
     try {
       final productRepo = context.read<ProductRepository>();
+      final selectedGroup = ProductGroupOption.findByKey(_productGroupKey);
       final contribution = await productRepo.contributeProduct(
         barcode: _barcodeController.text,
         name: _nameController.text,
         brand: _brandController.text,
         categoryTag: _categoryTag,
+        productGroupKey: _productGroupKey,
+        productGroupNameTr: selectedGroup?.nameTr,
         quantityValue: _parseOptionalDouble(_quantityController),
         quantityUnit: _quantityUnit,
         ingredientsText: _ingredientsController.text,
@@ -262,9 +351,9 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
                     Expanded(
                       child: Text(
                         'Eklediğin ürün ve besin değerleri kişisel veri '
-                        'içermeden ortak kataloğa kaydedilir; hem besin veri '
-                        'kalitesini tamamlar hem de alternatif karşılaştırma '
-                        'havuzunu büyütür.',
+                        'içermeden ortak Supabase kataloğuna kaydedilir. Bir '
+                        'marka grubu seçtiğinde aynı üründeki diğer markalarla '
+                        'birebir karşılaştırılabilir.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -300,7 +389,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Ürün adı *',
-                hintText: 'Örn. Glütensiz Kakaolu Bisküvi',
+                hintText: 'Örn. Yarım Yağlı UHT Süt 200 ml',
               ),
               validator: (val) =>
                   (val == null || val.trim().length < 2)
@@ -314,14 +403,37 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
               enabled: !_isSaving,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Marka (isteğe bağlı)',
+                labelText: 'Marka (marka karşılaştırması için önerilir)',
+                hintText: 'Örn. Pınar, Sütaş, İçim, Dost',
               ),
+            ),
+            const SizedBox(height: 12),
+
+            DropdownButtonFormField<String?>(
+              initialValue: _productGroupKey,
+              decoration: const InputDecoration(
+                labelText: 'Marka Karşılaştırma Grubu (isteğe bağlı)',
+                helperText:
+                    'Aynı üründeki diğer markalarla kıyaslamak için seçin.',
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Grup yok (yalnızca genel kategori)'),
+                ),
+                for (final grp in ProductGroupOption.standard)
+                  DropdownMenuItem<String?>(
+                    value: grp.key,
+                    child: Text(grp.nameTr),
+                  ),
+              ],
+              onChanged: _isSaving ? null : _onGroupChanged,
             ),
             const SizedBox(height: 12),
 
             DropdownButtonFormField<String>(
               initialValue: _categoryTag,
-              decoration: const InputDecoration(labelText: 'Kategori *'),
+              decoration: const InputDecoration(labelText: 'Genel Kategori *'),
               items: [
                 for (final cat in ProductCategoryOption.standard)
                   DropdownMenuItem(value: cat.tag, child: Text(cat.labelTr)),
@@ -347,7 +459,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
                     ),
                     decoration: const InputDecoration(
                       labelText: 'Net miktar',
-                      hintText: 'Örn. 150',
+                      hintText: 'Örn. 200',
                     ),
                   ),
                 ),
@@ -364,21 +476,55 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
+            // Cihaz içi OCR hızlı etiket okuma kısayolu
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'İçindekiler Metni *',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: (_isSaving || _isScanningOcr)
+                      ? null
+                      : () => _scanIngredientsWithOcr(OcrSource.camera),
+                  icon: _isScanningOcr
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: const Text('Kamerayla Oku'),
+                ),
+                TextButton.icon(
+                  onPressed: (_isSaving || _isScanningOcr)
+                      ? null
+                      : () => _scanIngredientsWithOcr(OcrSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Galeri'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             TextFormField(
               controller: _ingredientsController,
-              enabled: !_isSaving,
+              enabled: !_isSaving && !_isScanningOcr,
               minLines: 4,
               maxLines: 8,
               decoration: const InputDecoration(
-                labelText: 'İçindekiler metni *',
-                hintText: 'Örn. Pirinç unu, şeker, ayçiçek yağı, kakao, tuz.',
+                hintText:
+                    'Örn. Pastörize inek sütü, şeker, kakao tozu, karragenan (E407).',
                 alignLabelWithHint: true,
               ),
               validator: (val) =>
                   (val == null || val.trim().length < 2)
-                  ? 'İçindekiler metnini girin.'
+                  ? 'İçindekiler metnini girin veya OCR ile okutun.'
                   : null,
             ),
             const SizedBox(height: 18),
@@ -437,7 +583,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
 
             const SizedBox(height: 18),
             FilledButton.icon(
-              onPressed: _isSaving
+              onPressed: (_isSaving || _isScanningOcr)
                   ? null
                   : () => _submit(analyzeAfterSave: true),
               icon: _isSaving
@@ -453,7 +599,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
             ),
             const SizedBox(height: 8),
             OutlinedButton(
-              onPressed: _isSaving
+              onPressed: (_isSaving || _isScanningOcr)
                   ? null
                   : () => _submit(analyzeAfterSave: false),
               child: const Text('Yalnızca Kataloğa Kaydet'),

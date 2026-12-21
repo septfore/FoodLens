@@ -1,7 +1,7 @@
 # Marka Bazlı Aynı Ürün Karşılaştırması — Mimari Analiz ve Gelecek Geliştirme Notu
 
 > [!NOTE]
-> **Durum:** Tasarım notu (henüz kodlanmadı — Aşama 9'un genel kategori karşılaştırması üzerine eklenecek ikinci faz / iyileştirme).
+> **Durum:** Altyapı ve arayüz uygulandı (2026-12-21). Kalan kullanıcı adımı: Supabase SQL Editor'de `002_product_groups.sql` migrasyonunu çalıştırmak ve `curated_brand_products.csv` şablonuna (veya uygulama içi formdan) kendi market ürünlerini eklemek.
 > **Hedef:** Aynı ürün tipindeki ve paket boyutundaki farklı markaları (ör. *200 ml Sade Süt* için Marka A vs Marka B vs Marka C) hem **besin değerleri** hem de **içerik/katkı maddesi farkları ("şunda yağ daha az, bunda şu katkı yok")** açısından yan yana karşılaştırmak.
 
 ---
@@ -154,10 +154,10 @@ Türkiye'deki gerçek market ürünlerini (ör. 4–5 ürün grubunda 4–6'şar
 
 ## 6. Uygulamaya Geçerken Yapılacaklar Kontrol Listesi
 
-- [ ] `database/migrations/002_product_groups.sql` oluştur ve Supabase SQL Editor'de çalıştır.
-- [ ] `database/seed/curated_brand_products.csv` şablonunu hazırla ve seçilen 3–5 ürün grubu (ör. 200 ml sade süt, 200 ml kakaolu süt, kakaolu bisküvi, bitter çikolata) için gerçek marka verilerini doldur.
-- [ ] `backend/app/services/ingredient_diff.py` ile deterministik içerik/katkı farkı hesaplayıcısını yaz + `pytest` testleri.
-- [ ] `backend/app/services/alternatives.py` içine `product_group_key` öncelikli marka karşılaştırması ve kullanıcı sıralama ölçütü (`sort_by`) ekle.
-- [ ] `backend/scripts/seed_products.py` içine `--brand-csv` doğrulamalı toplu yükleme modu ekle.
-- [ ] `ContributeProductScreen` içine `Ürün Grubu` seçici ve OCR kısayolu ekle.
-- [ ] `AlternativesScreen` içine marka bazlı fark rozetleri, sıralama çipleri ve 2 markayı yan yana karşılaştırma görünümü ekle.
+- [x] `database/migrations/002_product_groups.sql` oluşturuldu *(Supabase SQL Editor'de çalıştırılacak)*.
+- [x] `database/seed/curated_brand_products.csv` dosyası Open Food Facts Türkiye'den çekilen **6 ürün grubunda 27 gerçek barkodlu ürünle** (Pınar, Dost, İçim, Sütaş, Birşah, Sek, Ülker, Eti, Tarım Kredi, Godiva, Buono, Wefood) dolduruldu.
+- [x] `backend/app/services/ingredient_diff.py` ile deterministik içerik/katkı farkı hesaplayıcısı yazıldı + `pytest` testleri eklendi.
+- [x] `backend/app/services/alternatives.py` içine `product_group_key` öncelikli marka karşılaştırması, 1 paket ölçekleme ve kullanıcı sıralama ölçütü (`sort_by`) eklendi.
+- [x] `backend/scripts/seed_products.py` içine `--brand-csv` ve `--validate-only` doğrulamalı toplu yükleme modu eklendi.
+- [x] `ContributeProductScreen` içine `Marka Karşılaştırma Grubu` seçici ve cihaz içi OCR kısayolu eklendi.
+- [x] `AlternativesScreen` içine marka bazlı fark rozetleri, sıralama çipleri, `100 ml/g ↔ 1 Paket` geçişi ve 2 markayı yan yana karşılaştırma görünümü eklendi.

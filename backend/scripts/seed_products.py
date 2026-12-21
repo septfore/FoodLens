@@ -1,12 +1,18 @@
-"""Aşama 9: Demo kategori ürünlerini Supabase PostgreSQL'e yükleyen tek seferlik tohum betiği.
+"""Demo kategori ve marka bazlı karşılaştırma ürünlerini Supabase'e yükleyen tohum betiği.
 
 Kullanım (PowerShell):
     cd c:\\Projects\\FoodLens\\backend
-    .\\.venv\\Scripts\\python -m scripts.seed_products
 
-İsteğe bağlı: Open Food Facts Türkiye ürünlerinden 4 demo kategorisi
-(bisküvi, çikolata, süt ürünleri, ekmek) için hız sınırına uyarak ek örnek
-çekmek isterseniz:
+    # 1) Sadece CSV doğrulama (Supabase'e yazmadan):
+    .\\.venv\\Scripts\\python -m scripts.seed_products --brand-csv --validate-only
+
+    # 2) Küratörlü demo + marka bazlı CSV ürünlerini Supabase'e yükle:
+    .\\.venv\\Scripts\\python -m scripts.seed_products --brand-csv
+
+    # 3) Kendi özel CSV dosyanızı doğrulayıp yükle:
+    .\\.venv\\Scripts\\python -m scripts.seed_products --brand-csv-path ..\\database\\seed\\curated_brand_products.csv
+
+    # 4) İsteğe bağlı: Open Food Facts Türkiye ürünlerinden ek örnek çek:
     .\\.venv\\Scripts\\python -m scripts.seed_products --fetch-off --per-category 5
 
 Politika uyumu:
@@ -33,7 +39,11 @@ from app.config import get_settings
 from app.errors import AppError
 from app.services.off_client import OFF_REQUESTED_FIELDS
 from app.services.off_normalizer import normalize_barcode, normalize_off_product
-from app.services.product_store import STANDARD_CATEGORIES, load_demo_products
+from app.services.product_store import (
+    STANDARD_CATEGORIES,
+    load_brand_products_csv,
+    load_demo_products,
+)
 from app.services.supabase_db import SupabaseDatabaseClient
 
 
@@ -81,7 +91,6 @@ async def _fetch_off_category_samples(
             continue
         if not product.nutrition:
             continue
-        # Kategori ailesini sabitle ki aday havuzunda kesin eşleşsin
         if not product.category_tag:
             product = product.model_copy(update={"category_tag": category_tag})
         normalized.append(product)
@@ -90,7 +99,34 @@ async def _fetch_off_category_samples(
     return normalized
 
 
-async def run_seed(*, fetch_off: bool, per_category: int, delay_seconds: float) -> int:
+async def run_seed(
+    *,
+    include_demo: bool,
+    include_brand_csv: bool,
+    brand_csv_path: Path | None,
+    validate_only: bool,
+    fetch_off: bool,
+    per_category: int,
+    delay_seconds: float,
+) -> int:
+    brand_result = None
+    if include_brand_csv or brand_csv_path is not None:
+        brand_result = load_brand_products_csv(brand_csv_path)
+        print(
+            f"[CSV] Marka karşılaştırma dosyası okundu: "
+            f"{len(brand_result.groups)} grup, {len(brand_result.products)} ürün."
+        )
+        for warning in brand_result.warnings:
+            print(f"  [UYARI] {warning}")
+        if brand_result.errors:
+            print(f"[HATA] CSV doğrulamasında {len(brand_result.errors)} hata bulundu:")
+            for err in brand_result.errors:
+                print(f"  - {err}")
+            return 1
+        print("[OK] CSV doğrulaması hatasız geçti.")
+        if validate_only:
+            return 0
+
     settings = get_settings()
     db = SupabaseDatabaseClient(settings)
     if not db.is_configured:
@@ -100,24 +136,58 @@ async def run_seed(*, fetch_off: bool, per_category: int, delay_seconds: float) 
         )
         return 1
 
-    demo_products = load_demo_products()
-    print(f"1) {len(demo_products)} küratörlü demo ürünü Supabase'e yükleniyor...")
-    ok_count = 0
-    for product in demo_products:
-        try:
-            await db.upsert_product(product)
-            ok_count += 1
-            print(f"  [OK] {product.barcode} — {product.name} ({product.category_tag})")
-        except AppError as exc:
-            print(f"  [HATA] {product.barcode}: {exc.code} — {exc.message}")
-            if exc.code == "SCHEMA_NOT_MIGRATED":
-                return 1
+    if include_demo:
+        demo_products = load_demo_products()
+        print(f"\n1) {len(demo_products)} genel kategori demo ürünü yükleniyor...")
+        ok_count = 0
+        for product in demo_products:
+            try:
+                await db.upsert_product(product)
+                ok_count += 1
+                print(
+                    f"  [OK] {product.barcode} — {product.name} ({product.category_tag})"
+                )
+            except AppError as exc:
+                print(f"  [HATA] {product.barcode}: {exc.code} — {exc.message}")
+                if exc.code == "SCHEMA_NOT_MIGRATED":
+                    return 1
+        print(f"Genel demo yükleme bitti: {ok_count}/{len(demo_products)} başarılı.")
 
-    print(f"Küratörlü yükleme bitti: {ok_count}/{len(demo_products)} başarılı.")
+    if brand_result is not None:
+        print(
+            f"\n2) {len(brand_result.groups)} marka grubu ve "
+            f"{len(brand_result.products)} marka ürünü Supabase'e yükleniyor..."
+        )
+        for group in brand_result.groups:
+            try:
+                await db.upsert_product_group(group)
+                print(f"  [GRUP OK] {group.key} — {group.name_tr}")
+            except AppError as exc:
+                print(
+                    f"  [GRUP UYARI] {group.key}: {exc.code} — {exc.message} "
+                    "(002_product_groups.sql migrasyonunu çalıştırdığınızdan emin olun)"
+                )
+
+        b_ok = 0
+        for product in brand_result.products:
+            try:
+                await db.upsert_product(product)
+                b_ok += 1
+                print(
+                    f"  [MARKA OK] {product.barcode} — {product.brand} / "
+                    f"{product.name} [{product.product_group_key}]"
+                )
+            except AppError as exc:
+                print(f"  [HATA] {product.barcode}: {exc.code} — {exc.message}")
+                if exc.code == "SCHEMA_NOT_MIGRATED":
+                    return 1
+        print(
+            f"Marka CSV yükleme bitti: {b_ok}/{len(brand_result.products)} başarılı."
+        )
 
     if fetch_off:
         print(
-            f"\n2) Open Food Facts Türkiye ürünleri çekiliyor "
+            f"\n3) Open Food Facts Türkiye ürünleri çekiliyor "
             f"(kategori başına en fazla {per_category}, bekleme {delay_seconds}s)..."
         )
         off_ok = 0
@@ -146,7 +216,28 @@ async def run_seed(*, fetch_off: bool, per_category: int, delay_seconds: float) 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="FoodWise Aşama 9 demo kategori ve OFF ürün tohum betiği.",
+        description="FoodWise demo kategori, marka CSV ve OFF ürün tohum betiği.",
+    )
+    parser.add_argument(
+        "--brand-csv",
+        action="store_true",
+        help="database/seed/curated_brand_products.csv dosyasını doğrula ve Supabase'e yükle.",
+    )
+    parser.add_argument(
+        "--brand-csv-path",
+        type=Path,
+        default=None,
+        help="Özel bir marka karşılaştırma CSV dosyası yolu.",
+    )
+    parser.add_argument(
+        "--skip-demo",
+        action="store_true",
+        help="demo_products.json yüklemesini atla (yalnızca marka CSV yüklemek için).",
+    )
+    parser.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="CSV doğrulamasını yap ve Supabase'e yazmadan çık.",
     )
     parser.add_argument(
         "--fetch-off",
@@ -168,6 +259,10 @@ def main() -> None:
     args = parser.parse_args()
     exit_code = asyncio.run(
         run_seed(
+            include_demo=not args.skip_demo,
+            include_brand_csv=args.brand_csv or args.brand_csv_path is not None,
+            brand_csv_path=args.brand_csv_path,
+            validate_only=args.validate_only,
             fetch_off=args.fetch_off,
             per_category=args.per_category,
             delay_seconds=args.delay_seconds,

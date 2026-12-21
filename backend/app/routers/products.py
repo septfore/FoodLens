@@ -12,6 +12,7 @@ from app.errors import AppError
 from app.schemas.alternative import (
     ProductContributionRequest,
     ProductContributionResponse,
+    ProductGroupOut,
 )
 from app.schemas.product import (
     NutritionBasis,
@@ -148,12 +149,31 @@ async def contribute_product(
         else None
     )
 
+    if body.product_group_key:
+        existing_group = await product_store.get_product_group(body.product_group_key)
+        if existing_group is None:
+            await product_store.save_product_group(
+                ProductGroupOut(
+                    key=body.product_group_key,
+                    name_tr=(
+                        body.product_group_name_tr.strip()
+                        if body.product_group_name_tr
+                        and body.product_group_name_tr.strip()
+                        else body.product_group_key.replace("_", " ").title()
+                    ),
+                    parent_category_tag=body.category_tag.strip().lower(),
+                    expected_unit=body.quantity_unit,
+                    target_pack_value=body.quantity_value,
+                )
+            )
+
     now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     product = ProductResponse(
         barcode=cleaned,
         name=body.name.strip(),
         brand=body.brand.strip() if body.brand and body.brand.strip() else None,
         category_tag=body.category_tag.strip().lower(),
+        product_group_key=body.product_group_key,
         quantity=quantity,
         ingredients_text=body.ingredients_text.strip(),
         ingredients_lang=body.ingredients_lang,

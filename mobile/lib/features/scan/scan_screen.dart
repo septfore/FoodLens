@@ -300,26 +300,53 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
             runSpacing: 8,
             children: [
               _QuickBarcodeChip(
+                label: '86903103 (Pınar Süt 200 ml)',
+                barcode: '86903103',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8695077002563 (Dost Kakaolu Süt 200 ml)',
+                barcode: '8695077002563',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8690504114598 (Ülker Biskrem 184 g)',
+                barcode: '8690504114598',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8690504142973 (Ülker %60 Bitter 60 g)',
+                barcode: '8690504142973',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
+                label: '8695077102010 (Dost Tam Yağlı Süt 1 L)',
+                barcode: '8695077102010',
+                enabled: !isLoading,
+                onTap: (code) {
+                  _barcodeController.text = code;
+                  _search(code);
+                },
+              ),
+              _QuickBarcodeChip(
                 label: '3017620422003 (Nutella · 100g)',
                 barcode: '3017620422003',
-                enabled: !isLoading,
-                onTap: (code) {
-                  _barcodeController.text = code;
-                  _search(code);
-                },
-              ),
-              _QuickBarcodeChip(
-                label: '8690000001000 (Kakaolu Bisküvi · Demo 100g)',
-                barcode: '8690000001000',
-                enabled: !isLoading,
-                onTap: (code) {
-                  _barcodeController.text = code;
-                  _search(code);
-                },
-              ),
-              _QuickBarcodeChip(
-                label: '8690000003001 (Tam Yağlı Süt · Demo 100ml)',
-                barcode: '8690000003001',
                 enabled: !isLoading,
                 onTap: (code) {
                   _barcodeController.text = code;

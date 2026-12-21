@@ -115,6 +115,7 @@ class Product {
     required this.name,
     this.brand,
     this.categoryTag,
+    this.productGroupKey,
     this.quantity,
     this.ingredientsText,
     this.ingredientsLang,
@@ -130,6 +131,7 @@ class Product {
   final String name;
   final String? brand;
   final String? categoryTag;
+  final String? productGroupKey;
   final ProductQuantity? quantity;
   final String? ingredientsText;
   final String? ingredientsLang;
@@ -162,6 +164,7 @@ class Product {
       name: json['name'] as String? ?? 'İsimsiz Ürün',
       brand: json['brand'] as String?,
       categoryTag: json['category_tag'] as String?,
+      productGroupKey: json['product_group_key'] as String?,
       quantity: rawQuantity is Map<String, dynamic>
           ? ProductQuantity.fromJson(rawQuantity)
           : null,

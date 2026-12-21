@@ -284,6 +284,7 @@ class AnalysisScreen extends StatelessWidget {
                           productName: current.productName,
                           brand: current.brand,
                           categoryTag: current.categoryTag,
+                          productGroupKey: current.productGroupKey,
                           ingredientsText: current.ingredients
                               .map((i) => i.rawText)
                               .join(', '),
@@ -304,7 +305,7 @@ class AnalysisScreen extends StatelessWidget {
             ),
           const SizedBox(height: 16),
 
-          // 8. Alternatif ürünler (Aşama 9)
+          // 8. Marka & alternatif ürün karşılaştırması
           FilledButton.tonalIcon(
             onPressed: () => Navigator.of(context).pushNamed(
               AppRoutes.alternatives,
@@ -312,11 +313,19 @@ class AnalysisScreen extends StatelessWidget {
                 barcode: current.barcode,
                 productName: current.productName,
                 categoryTag: current.categoryTag,
+                productGroupKey: current.productGroupKey,
                 targetNutrition: current.nutrition,
+                targetIngredientsText: current.ingredients
+                    .map((i) => i.rawText)
+                    .join(', '),
               ),
             ),
             icon: const Icon(Icons.compare_arrows),
-            label: const Text('Alternatif Ürünleri Karşılaştır'),
+            label: Text(
+              current.productGroupKey != null
+                  ? 'Diğer Markalarla Karşılaştır'
+                  : 'Marka / Alternatif Karşılaştır',
+            ),
           ),
           const SizedBox(height: 16),
 

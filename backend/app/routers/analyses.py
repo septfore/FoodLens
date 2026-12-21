@@ -232,6 +232,7 @@ async def create_analysis(
             brand=product.brand,
             barcode=product.barcode,
             category_tag=product.category_tag,
+            product_group_key=product.product_group_key,
             input_type="barcode",
             evaluation=evaluation,
             ai_meta=ai_meta,
@@ -312,6 +313,7 @@ async def create_analysis(
         brand=None,
         barcode=body.barcode.strip() if body.barcode and body.barcode.strip() else None,
         category_tag=None,
+        product_group_key=None,
         input_type=body.input_type,
         evaluation=evaluation,
         ai_meta=ai_meta,
@@ -339,6 +341,7 @@ def _to_response(
     brand: str | None,
     barcode: str | None,
     category_tag: str | None,
+    product_group_key: str | None,
     input_type: str,
     evaluation,
     ai_meta: AiMetaOut,
@@ -354,6 +357,7 @@ def _to_response(
         brand=brand,
         barcode=barcode,
         category_tag=category_tag,
+        product_group_key=product_group_key,
         input_type=input_type,  # type: ignore[arg-type]
         overall_status=evaluation.overall_status,  # type: ignore[arg-type]
         status_label_tr=evaluation.status_label_tr,

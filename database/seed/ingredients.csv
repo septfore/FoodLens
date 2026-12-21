@@ -101,3 +101,11 @@ cinnamon,Tarçın,,Baharat,Doğal baharat.,Curated_Dict,true
 date_paste,Hurma / Hurma ezmesi,,Meyve / Tatlandırıcı,Doğal meyve bazlı tatlandırıcı ve bağlayıcı.,Curated_Dict,true
 fruit_berry,Meyve / Meyve püresi (Çilek, Elma, Muz vb.),,Meyve bileşeni,Doğal meyve bileşeni.,Curated_Dict,true
 natural_flavoring,Aroma verici (kaynağı belirtilmemiş),,Aroma verici,Koku ve tat veren bileşen; kaynağı etikette belirtilmemiş.,Curated_Dict,true
+gellan_gum,Jellan gam,E418,Kıvam artırıcı,Fermentasyonla üretilen bitkisel kıvam artırıcı ve stabilizör.,Curated_Dict,true
+microcrystalline_cellulose,Mikrokristalin selüloz,E460,Kıvam artırıcı / Stabilizör,Bitkisel selüloz kaynaklı kıvam artırıcı.,Curated_Dict,true
+carboxymethyl_cellulose,Sodyum karboksimetil selüloz (CMC),E466,Kıvam artırıcı / Stabilizör,Sıvı ürünlerde homojenliği koruyan selüloz bazlı kıvam artırıcı.,Curated_Dict,true
+datem,DATEM (Diasetil tartarik asit esterleri),E472e,Emülgatör,Fırın ve kraker ürünlerinde hamur yapısını güçlendiren emülgatör.,Curated_Dict,true
+sodium_hydroxide,Sodyum hidroksit,E524,Asitlik düzenleyici,Kraker ve simit tipi ürünlerde pH ve yüzey ayarı için kullanılır.,Curated_Dict,true
+lactase_enzyme,Laktaz enzimi,,Enzim,Sütteki laktozu glikoz ve galaktoza parçalayan enzim.,Curated_Dict,true
+vitamin_d,D Vitamini,,Vitamin,Vitamin takviyesi; hayvansal (D3) veya bitkisel kaynaklı olabilir.,Curated_Dict,true
+chocolate,Çikolata (türü belirtilmemiş),,Aroma / Kaplama,Kakao ve şeker bazlı bileşen; süt ürünü içerebilir.,Curated_Dict,true

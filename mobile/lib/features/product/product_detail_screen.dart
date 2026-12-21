@@ -6,6 +6,7 @@ import '../../core/api_exception.dart';
 import '../../core/widgets/data_quality_badge.dart';
 import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/source_chip.dart';
+import '../../models/alternative.dart';
 import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
 import '../../models/product.dart';
@@ -121,6 +122,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         prefix: 'Besin',
                         level: product.dataQuality.nutrition,
                       ),
+                      if (product.productGroupKey != null)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: const Icon(Icons.storefront_outlined, size: 16),
+                          label: Text(
+                            ProductGroupOption.findByKey(
+                                  product.productGroupKey,
+                                )?.nameTr ??
+                                product.productGroupKey!,
+                          ),
+                        ),
                       if (product.cached)
                         Chip(
                           visualDensity: VisualDensity.compact,
@@ -398,11 +410,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       barcode: product.barcode,
                       productName: product.name,
                       categoryTag: product.categoryTag,
+                      productGroupKey: product.productGroupKey,
                       targetNutrition: product.nutrition.firstOrNull,
+                      targetIngredientsText: product.ingredientsText,
                     ),
                   ),
                   icon: const Icon(Icons.compare_arrows, size: 18),
-                  label: const Text('Alternatifler'),
+                  label: Text(
+                    product.productGroupKey != null
+                        ? 'Marka Kıyasla'
+                        : 'Alternatifler',
+                  ),
                 ),
               ),
               const SizedBox(width: 10),

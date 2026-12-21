@@ -69,6 +69,7 @@ rice_milk,pirinç sütü,tr
 rice_milk,rice milk,en
 cocoa_butter,kakao yağı,tr
 cocoa_butter,cocoa butter,en
+cocoa_butter,cacao butter,en
 shea_butter,shea yağı,tr
 shea_butter,karite yağı,tr
 shea_butter,shea butter,en
@@ -92,9 +93,12 @@ milk,cow milk,en
 milk,dairy,en
 milk,dairy products,en
 milk_powder,süt tozu,tr
+milk_powder,süttozu,tr
 milk_powder,yağsız süt tozu,tr
+milk_powder,yağsız süttozu,tr
 milk_powder,yarım yağlı süt tozu,tr
 milk_powder,tam yağlı süt tozu,tr
+milk_powder,tam yağlı süttozu,tr
 milk_powder,skimmed milk powder,en
 milk_powder,skim milk powder,en
 milk_powder,milk powder,en
@@ -359,13 +363,17 @@ water,karbonatlı su,tr
 water,water,en
 water,carbonated water,en
 sugar,şeker,tr
+sugar,sofra şekeri,tr
+sugar,beyaz şeker,tr
 sugar,pancar şekeri,tr
 sugar,esmer şeker,tr
 sugar,pudra şekeri,tr
 sugar,sugar,en
 sugar,cane sugar,en
 glucose_fructose_syrup,glikoz şurubu,tr
+glucose_fructose_syrup,glukoz şurubu,tr
 glucose_fructose_syrup,glikoz-fruktoz şurubu,tr
+glucose_fructose_syrup,glukoz-fruktoz şurubu,tr
 glucose_fructose_syrup,fruktoz şurubu,tr
 glucose_fructose_syrup,invert şeker şurubu,tr
 glucose_fructose_syrup,glucose syrup,en
@@ -397,12 +405,15 @@ cocoa,fat-reduced cocoa,en
 cocoa,fat-reduced cocoa powder,en
 cocoa,cocoa powder,en
 cocoa,cocoa mass,en
+cocoa,cacao mass,en
 coffee,kahve,tr
 coffee,çözünebilir kahve,tr
 coffee,coffee,en
 coffee,caffeine,en
 coffee,kafein,tr
 yeast,maya,tr
+yeast,yaş maya,tr
+yeast,maya ekstraktı,tr
 yeast,ekmek mayası,tr
 yeast,yeast,en
 kefir_culture,kefir mayası,tr
@@ -444,8 +455,10 @@ guar_gum,guar gum,en
 xanthan_gum,ksantan gam,tr
 xanthan_gum,xanthan gum,en
 carrageenan,karragenan,tr
+carrageenan,karagenan,tr
 carrageenan,carrageenan,en
 pgpr,poligliserol polirisinoleat,tr
+pgpr,poligliserol polirisinolat,tr
 pgpr,pgpr,tr
 pgpr,pgpr,en
 msg,monosodyum glutamat,tr
@@ -483,3 +496,30 @@ natural_flavoring,flavouring,en
 natural_flavoring,flavoring,en
 natural_flavoring,natural flavourings,en
 natural_flavoring,natural flavorings,en
+gellan_gum,jellan gam,tr
+gellan_gum,jellangum,tr
+gellan_gum,gellan gum,en
+microcrystalline_cellulose,mikrokristalin selüloz,tr
+microcrystalline_cellulose,mikrokristallin selüloz,tr
+microcrystalline_cellulose,selüloz,tr
+microcrystalline_cellulose,microcrystalline cellulose,en
+carboxymethyl_cellulose,sodyum karboksimetil selüloz,tr
+carboxymethyl_cellulose,sodyum karboksi metil selüloz,tr
+carboxymethyl_cellulose,karboksimetil selüloz,tr
+carboxymethyl_cellulose,carboxymethyl cellulose,en
+datem,yağ asitlerinin mono ve digliseritlerinin mono ve diasetil tartarik asit esterleri,tr
+datem,mono ve diasetil tartarik asit esterleri,tr
+datem,datem,tr
+datem,datem,en
+sodium_hydroxide,sodyum hidroksit,tr
+sodium_hydroxide,sodium hydroxide,en
+lactase_enzyme,laktaz enzimi,tr
+lactase_enzyme,laktaz,tr
+lactase_enzyme,lactase,en
+vitamin_d,vitamin d,tr
+vitamin_d,d vitamini,tr
+vitamin_d,vitamin d,en
+chocolate,çikolata,tr
+chocolate,çikolata tozu,tr
+chocolate,chocolate,en
+chocolate,chocolate powder,en

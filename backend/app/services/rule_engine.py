@@ -232,7 +232,18 @@ def evaluate_product_ingredients(
         # tanınmadığını ayrıca doğrula.
         if seg.sub_segments:
             seg_matched_keys = {m.canonical_key for m in seg_matches}
-            is_vegetable_oil_parent = "vegetable_oil_unspecified" in seg_matched_keys
+            is_vegetable_oil_parent = (
+                "vegetable_oil_unspecified" in seg_matched_keys
+                or any(
+                    cue in seg.normalized
+                    for cue in (
+                        "bitkisel yag",
+                        "bitkisel sivi yag",
+                        "vegetable oil",
+                        "vegetable fat",
+                    )
+                )
+            )
             has_specific_lecithin = (
                 "soy_lecithin" in seg_matched_keys
                 or "sunflower_lecithin" in seg_matched_keys

@@ -60,6 +60,7 @@ class ProductResponse(BaseModel):
     name: str
     brand: str | None = None
     category_tag: str | None = None
+    product_group_key: str | None = None
     quantity: ProductQuantity | None = None
     ingredients_text: str | None = None
     ingredients_lang: str | None = None

@@ -20,6 +20,7 @@ import httpx
 
 from app.config import Settings, get_settings
 from app.errors import AppError
+from app.schemas.alternative import ProductGroupOut
 from app.schemas.product import (
     DeclaredAllergen,
     NutritionFactsItem,
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 _VALID_RESTRICTION_CODES = frozenset(RESTRICTION_NAMES_TR.keys())
 _SAFE_BARCODE_RE = re.compile(r"^\d{8,14}$")
 _SAFE_CATEGORY_TAG_RE = re.compile(r"^[a-z0-9:_-]{2,80}$")
+_SAFE_GROUP_KEY_RE = re.compile(r"^[a-z0-9_-]{2,64}$")
 
 
 class SupabaseDatabaseClient:
@@ -253,6 +255,67 @@ class SupabaseDatabaseClient:
             return []
         return [_row_to_product_response(row) for row in rows if isinstance(row, dict)]
 
+    async def list_product_groups(self) -> list[ProductGroupOut]:
+        """Marka bazlı ürün karşılaştırma gruplarını getirir (`product_groups`)."""
+        response = await self._request(
+            "GET",
+            "/rest/v1/product_groups",
+            params={
+                "select": "key,name_tr,parent_category_tag,expected_unit,target_pack_value,pack_tolerance_pct",
+                "order": "name_tr.asc",
+            },
+        )
+        rows = response.json()
+        if not isinstance(rows, list):
+            return []
+        return [
+            ProductGroupOut.model_validate(row)
+            for row in rows
+            if isinstance(row, dict)
+        ]
+
+    async def upsert_product_group(self, group: ProductGroupOut) -> ProductGroupOut:
+        """Bir marka karşılaştırma grubunu Supabase'e ekler/günceller."""
+        if not _SAFE_GROUP_KEY_RE.fullmatch(group.key):
+            raise AppError(
+                status_code=400,
+                code="INVALID_GROUP_KEY",
+                message="Geçersiz ürün grubu anahtarı.",
+            )
+        await self._request(
+            "POST",
+            "/rest/v1/product_groups",
+            params={"on_conflict": "key"},
+            json_body=group.model_dump(),
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return group
+
+    async def list_products_by_group(
+        self,
+        group_key: str,
+        *,
+        limit: int = 100,
+    ) -> list[ProductResponse]:
+        """Aynı marka karşılaştırma grubundaki ortak ürünleri getirir."""
+        cleaned = group_key.strip().lower()
+        if not _SAFE_GROUP_KEY_RE.fullmatch(cleaned):
+            return []
+        response = await self._request(
+            "GET",
+            "/rest/v1/products",
+            params={
+                "product_group_key": f"eq.{cleaned}",
+                "source": "in.(off,curated)",
+                "select": "*,nutrition_facts(*),product_allergen_declarations(*)",
+                "limit": str(limit),
+            },
+        )
+        rows = response.json()
+        if not isinstance(rows, list):
+            return []
+        return [_row_to_product_response(row) for row in rows if isinstance(row, dict)]
+
     async def upsert_product(self, product: ProductResponse) -> ProductResponse:
         """Ürünü, besin değerlerini ve alerjen beyanlarını Supabase'e kaydeder/günceller."""
         db_source = "curated" if product.source.type == "curated" else "off"
@@ -272,7 +335,7 @@ class SupabaseDatabaseClient:
             else None
         )
 
-        product_payload = {
+        product_payload: dict[str, Any] = {
             "barcode": product.barcode,
             "name": product.name,
             "brand": product.brand,
@@ -295,17 +358,41 @@ class SupabaseDatabaseClient:
                 "attribution": product.source.attribution,
                 "issues": product.data_quality.issues,
                 "quantity_raw": product.quantity.raw if product.quantity else None,
+                "product_group_key": product.product_group_key,
             },
             "fetched_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         }
+        if product.product_group_key and _SAFE_GROUP_KEY_RE.fullmatch(
+            product.product_group_key
+        ):
+            product_payload["product_group_key"] = product.product_group_key
 
-        prod_resp = await self._request(
-            "POST",
-            "/rest/v1/products",
-            params={"on_conflict": "barcode"},
-            json_body=product_payload,
-            prefer="resolution=merge-duplicates,return=representation",
-        )
+        try:
+            prod_resp = await self._request(
+                "POST",
+                "/rest/v1/products",
+                params={"on_conflict": "barcode"},
+                json_body=product_payload,
+                prefer="resolution=merge-duplicates,return=representation",
+            )
+        except AppError as exc:
+            # 002_product_groups.sql henüz uygulanmadıysa product_group_key sütunu olmadan tekrar dene
+            if "product_group_key" in product_payload and exc.code == "DATABASE_ERROR":
+                logger.warning(
+                    "products.product_group_key sütunu bulunamadı (002_product_groups.sql "
+                    "henüz çalıştırılmamış olabilir); sütunsuz kaydediliyor."
+                )
+                fallback_payload = dict(product_payload)
+                fallback_payload.pop("product_group_key", None)
+                prod_resp = await self._request(
+                    "POST",
+                    "/rest/v1/products",
+                    params={"on_conflict": "barcode"},
+                    json_body=fallback_payload,
+                    prefer="resolution=merge-duplicates,return=representation",
+                )
+            else:
+                raise
         saved_rows = prod_resp.json()
         if not isinstance(saved_rows, list) or not saved_rows:
             return product
@@ -489,6 +576,8 @@ def _row_to_product_response(row: dict[str, Any]) -> ProductResponse:
         name=str(row.get("name") or "İsimsiz Ürün"),
         brand=row.get("brand"),
         category_tag=row.get("category_tag"),
+        product_group_key=row.get("product_group_key")
+        or meta.get("product_group_key"),
         quantity=quantity,
         ingredients_text=row.get("ingredients_text"),
         ingredients_lang=row.get("ingredients_lang"),

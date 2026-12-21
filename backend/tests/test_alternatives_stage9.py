@@ -24,7 +24,9 @@ from app.services.product_store import ProductCatalogStore, get_product_store
 
 
 def _make_app_client() -> TestClient:
-    store = ProductCatalogStore(supabase_db=None)
+    # Aşama 9 genel kategori birim testleri yalnızca demo_products.json ile izole çalışır;
+    # marka bazlı CSV havuzu tests/test_brand_comparison.py içinde ayrı test edilir.
+    store = ProductCatalogStore(supabase_db=None, include_brand_csv=False)
     app = create_app()
     app.dependency_overrides[get_product_store] = lambda: store
     return TestClient(app)

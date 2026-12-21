@@ -82,3 +82,9 @@ meat_poultry,vegan,contains,Hayvansal et ürünü vegan beslenmeye uygun değild
 meat_poultry,vegetarian,contains,Hayvansal et ürünü vejetaryen beslenmeye uygun değildir.,Curated_Dict
 mono_diglycerides,vegan,possible,E471 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
 mono_diglycerides,vegetarian,possible,E471 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+datem,vegan,possible,E472e (DATEM) bitkisel veya hayvansal yağ kaynaklı olabilir.,Curated_Dict
+datem,vegetarian,possible,E472e (DATEM) bitkisel veya hayvansal yağ kaynaklı olabilir.,Curated_Dict
+vitamin_d,vegan,possible,D vitamini kaynağı etikette belirtilmemiş; hayvansal (D3) kaynaklı olabilir.,Curated_Dict
+chocolate,milk,possible,Çikolatanın türü (sütlü/bitter) belirtilmemiş; süt içerebilir.,Curated_Dict
+chocolate,lactose,possible,Çikolatanın türü belirtilmemiş; laktoz içerebilir.,Curated_Dict
+chocolate,vegan,possible,Çikolatanın türü belirtilmemiş; hayvansal süt bileşeni içerebilir.,Curated_Dict

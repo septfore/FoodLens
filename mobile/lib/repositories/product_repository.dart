@@ -5,8 +5,8 @@ import '../models/enums.dart';
 import '../models/product.dart';
 import '../models/user_restriction.dart';
 
-/// Barkod sorgulama, ortak ürün/besin katkısı ve alternatif ürün karşılaştırma
-/// uç noktalarını yöneten repository.
+/// Barkod sorgulama, ortak ürün/besin katkısı, marka grupları ve alternatif
+/// karşılaştırma uç noktalarını yöneten repository.
 class ProductRepository {
   const ProductRepository(this._apiClient);
 
@@ -18,12 +18,27 @@ class ProductRepository {
     return Product.fromJson(json);
   }
 
+  /// Marka bazlı karşılaştırma gruplarını (`GET /v1/product-groups`) getirir.
+  Future<List<ProductGroupOption>> fetchProductGroups() async {
+    final json = await _apiClient.getJson('/v1/product-groups');
+    final raw = json['groups'];
+    if (raw is! List) return ProductGroupOption.standard;
+    final parsed = raw
+        .whereType<Map<String, dynamic>>()
+        .map(ProductGroupOption.fromJson)
+        .where((g) => g.key.isNotEmpty)
+        .toList();
+    return parsed.isEmpty ? ProductGroupOption.standard : parsed;
+  }
+
   /// Eksik ürün ve besin değerlerini ortak kataloğa (`POST /v1/products`) kaydeder.
   Future<ProductContributionResult> contributeProduct({
     required String barcode,
     required String name,
     String? brand,
     required String categoryTag,
+    String? productGroupKey,
+    String? productGroupNameTr,
     double? quantityValue,
     required String quantityUnit,
     required String ingredientsText,
@@ -37,13 +52,21 @@ class ProductRepository {
     double? saltG,
   }) async {
     final cleaned = barcode.replaceAll(RegExp(r'[\s\-]'), '');
+    final trimmedBrand = brand?.trim();
+    final trimmedGroup = productGroupKey?.trim();
+    final trimmedGroupName = productGroupNameTr?.trim();
     final json = await _apiClient.postJson(
       '/v1/products',
       body: {
         'barcode': cleaned,
         'name': name.trim(),
-        if (brand != null && brand.trim().isNotEmpty) 'brand': brand.trim(),
+        if (trimmedBrand != null && trimmedBrand.isNotEmpty)
+          'brand': trimmedBrand,
         'category_tag': categoryTag,
+        if (trimmedGroup != null && trimmedGroup.isNotEmpty)
+          'product_group_key': trimmedGroup,
+        if (trimmedGroupName != null && trimmedGroupName.isNotEmpty)
+          'product_group_name_tr': trimmedGroupName,
         'quantity_value': ?quantityValue,
         'quantity_unit': quantityUnit,
         'ingredients_text': ingredientsText.trim(),
@@ -62,12 +85,14 @@ class ProductRepository {
   }
 
   /// Barkodlu bir ürün için kullanıcının kısıtlamalarına göre filtrelenmiş
-  /// alternatifleri getirir (`POST /v1/products/{barcode}/alternatives`).
+  /// marka grubu veya kategori alternatiflerini getirir.
   Future<AlternativesComparison> fetchAlternativesForBarcode({
     required String barcode,
     required List<UserRestriction> restrictions,
     String? categoryTag,
-    int limit = 5,
+    String? productGroupKey,
+    AlternativeSortBy sortBy = AlternativeSortBy.nutriscore,
+    int limit = 8,
   }) async {
     final cleaned = barcode.replaceAll(RegExp(r'[\s\-]'), '');
     final json = await _apiClient.postJson(
@@ -76,20 +101,26 @@ class ProductRepository {
         'restrictions': [for (final r in restrictions) r.toApiInputJson()],
         if (categoryTag != null && categoryTag.isNotEmpty)
           'category_tag': categoryTag,
+        if (productGroupKey != null && productGroupKey.isNotEmpty)
+          'product_group_key': productGroupKey,
+        'sort_by': sortBy.apiValue,
       },
     );
     return AlternativesComparison.fromJson(json);
   }
 
-  /// Barkodsuz etiket/manuel analizler için seçilen kategorideki alternatifleri
-  /// getirir (`POST /v1/alternatives`).
+  /// Barkodsuz etiket/manuel analizler veya doğrudan seçilen marka grubu/kategori
+  /// için filtrelenmiş karşılaştırma sonuçlarını getirir (`POST /v1/alternatives`).
   Future<AlternativesComparison> fetchAlternativesByCategory({
-    required String categoryTag,
+    String? categoryTag,
+    String? productGroupKey,
     required List<UserRestriction> restrictions,
     NutritionBasis? comparisonBasis,
     NutritionInfo? targetNutrition,
+    String? targetIngredientsText,
     String? excludeBarcode,
-    int limit = 5,
+    AlternativeSortBy sortBy = AlternativeSortBy.nutriscore,
+    int limit = 8,
   }) async {
     final basisApi = switch (comparisonBasis) {
       NutritionBasis.per100g => 'per_100g',
@@ -99,11 +130,18 @@ class ProductRepository {
     final json = await _apiClient.postJson(
       '/v1/alternatives?limit=$limit',
       body: {
-        'category_tag': categoryTag,
+        if (categoryTag != null && categoryTag.isNotEmpty)
+          'category_tag': categoryTag,
+        if (productGroupKey != null && productGroupKey.isNotEmpty)
+          'product_group_key': productGroupKey,
         'comparison_basis': ?basisApi,
         if (targetNutrition != null) 'target_nutrition': targetNutrition.toJson(),
+        if (targetIngredientsText != null &&
+            targetIngredientsText.trim().isNotEmpty)
+          'target_ingredients_text': targetIngredientsText.trim(),
         if (excludeBarcode != null && excludeBarcode.isNotEmpty)
           'exclude_barcode': excludeBarcode,
+        'sort_by': sortBy.apiValue,
         'restrictions': [for (final r in restrictions) r.toApiInputJson()],
       },
     );
