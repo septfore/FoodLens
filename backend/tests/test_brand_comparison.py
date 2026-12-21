@@ -325,3 +325,22 @@ def test_product_groups_endpoint_and_group_contribution_flow() -> None:
     body = alt_resp.json()
     assert body["comparison_mode"] == "brand_group"
     assert body["alternatives"][0]["barcode"] == "8690000019999"
+
+
+def test_live_catalog_excludes_synthetic_demo_products() -> None:
+    """Varsayılan canlı katalog sentetik demo_products.json barkodlarını YÜKLEMEZ."""
+    client = _make_brand_client()
+
+    # Genel kategori karşılaştırmalarında eski sentetik barkodlar asla görünmemeli
+    for cat_tag in ("en:biscuits", "en:dairy", "en:chocolates", "en:breads"):
+        resp = client.post(
+            "/v1/alternatives?limit=20",
+            json={"category_tag": cat_tag, "restrictions": []},
+        )
+        assert resp.status_code == 200
+        barcodes = {a["barcode"] for a in resp.json()["alternatives"]}
+        assert not any(bc.startswith("869000000") for bc in barcodes), (
+            f"Sentetik demo barkod sızdı ({cat_tag}): {barcodes}"
+        )
+        assert len(barcodes) >= 3
+

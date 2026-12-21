@@ -1,9 +1,12 @@
-"""Ortak ürün, marka grubu ve besin verisi deposu (Supabase PostgreSQL + yerel tohumlar).
+"""Ortak ürün, marka grubu ve besin verisi deposu (Supabase PostgreSQL + gerçek OFF kataloğu).
 
 Sorumluluklar:
-- `database/seed/demo_products.json` (genel kategori demo ürünleri) ve
-  `database/seed/curated_brand_products.csv` (marka bazlı aynı ürün grupları)
-  dosyalarını bellek içi ortak havuz olarak yükler.
+- `database/seed/curated_brand_products.csv` (gerçek Open Food Facts Türkiye
+  ürünleri ve marka karşılaştırma grupları) dosyasını yerel başlangıç havuzu
+  olarak yükler.
+- Eski sentetik `database/seed/demo_products.json` dosyası canlı uygulamada
+  YÜKLENMEZ; yalnızca izole Aşama 9 birim testleri için `include_demo_products=True`
+  verildiğinde okunur.
 - Supabase yapılandırılmış ve erişilebilirse ortak `products`, `nutrition_facts`
   ve `product_groups` tablolarıyla senkronize okuma/yazma yapar; geçici ağ veya
   migrasyon eksikliklerinde sistemin çalışmasını kesmeden yerel havuza düşer.
@@ -526,6 +529,7 @@ class ProductCatalogStore:
         *,
         supabase_db: SupabaseDatabaseClient | None = None,
         seed_products: list[ProductResponse] | None = None,
+        include_demo_products: bool = False,
         include_brand_csv: bool = True,
     ) -> None:
         self._db = supabase_db
@@ -534,16 +538,19 @@ class ProductCatalogStore:
         }
         self._local_by_barcode: dict[str, ProductResponse] = {}
 
-        loaded = seed_products if seed_products is not None else load_demo_products()
-        for p in loaded:
-            self._local_by_barcode[p.barcode] = p
-
-        if seed_products is None and include_brand_csv:
-            brand_data = load_brand_products_csv()
-            for g in brand_data.groups:
-                self._groups_by_key[g.key] = g
-            for p in brand_data.products:
+        if seed_products is not None:
+            for p in seed_products:
                 self._local_by_barcode[p.barcode] = p
+        else:
+            if include_demo_products:
+                for p in load_demo_products():
+                    self._local_by_barcode[p.barcode] = p
+            if include_brand_csv:
+                brand_data = load_brand_products_csv()
+                for g in brand_data.groups:
+                    self._groups_by_key[g.key] = g
+                for p in brand_data.products:
+                    self._local_by_barcode[p.barcode] = p
 
     async def list_product_groups(self) -> list[ProductGroupOut]:
         """Yerel ve Supabase marka karşılaştırma gruplarını birleştirip döner."""

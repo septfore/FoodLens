@@ -7,7 +7,11 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.services.product_store import ProductCatalogStore, get_product_store, load_demo_products
+from app.services.product_store import (
+    ProductCatalogStore,
+    get_product_store,
+    load_brand_products_csv,
+)
 
 
 def _client_with_settings(**kwargs) -> TestClient:
@@ -126,13 +130,13 @@ def test_oversized_inputs_and_invalid_restrictions_rejected() -> None:
     assert missing_barcode.json()["error"]["code"] == "BARCODE_REQUIRED"
 
 
-def test_no_demo_product_response_uses_forbidden_safety_claims() -> None:
-    """Tüm demo ürünlerinde durum etiketi asla 'Güvenli' veya 'daha sağlıklı' içermez."""
+def test_no_catalog_product_response_uses_forbidden_safety_claims() -> None:
+    """Tüm gerçek katalog ürünlerinde durum etiketi asla 'Güvenli' veya 'daha sağlıklı' içermez."""
     client = _client_with_settings(api_rate_limit_per_minute=0)
-    demo_products = load_demo_products()
-    assert len(demo_products) >= 12
+    catalog_products = load_brand_products_csv().products
+    assert len(catalog_products) >= 20
 
-    for product in demo_products:
+    for product in catalog_products:
         resp = client.post(
             "/v1/analyses",
             json={
