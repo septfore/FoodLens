@@ -225,3 +225,6 @@ class ProductContributionResponse(BaseModel):
     product: dict
     saved_to_supabase: bool
     message_tr: str
+    submission_id: str | None = None
+    moderation_status: Literal["pending", "approved"] = "pending"
+    precheck: dict | None = None

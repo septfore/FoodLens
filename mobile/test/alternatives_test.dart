@@ -162,5 +162,40 @@ void main() {
         '200 ml Sade Süt',
       );
     });
+
+    test('ProductContributionResult.fromJson pending moderasyon durumunu ayrıştırır', () {
+      final parsed = ProductContributionResult.fromJson({
+        'product': {
+          'barcode': '8699555000001',
+          'name': 'Test Bar',
+          'category_tag': 'en:biscuits',
+          'ingredients_text': 'Hurma ezmesi, kakao tozu.',
+          'declared_allergens': <dynamic>[],
+          'nutrition': <dynamic>[],
+          'data_quality': {
+            'ingredients': 'sufficient',
+            'nutrition': 'insufficient',
+            'issues': <String>[],
+          },
+          'source': {
+            'type': 'user_label',
+            'label_tr': 'Kullanıcı Önerisi (İnceleme Bekliyor)',
+            'verification': 'unverified',
+          },
+          'cached': false,
+        },
+        'saved_to_supabase': true,
+        'submission_id': 'sub-123',
+        'moderation_status': 'pending',
+        'precheck': {
+          'warnings_tr': ['Enerji tutarsız görünüyor.'],
+        },
+        'message_tr': 'İnceleme kuyruğuna alındı.',
+      });
+
+      expect(parsed.isPendingModeration, isTrue);
+      expect(parsed.submissionId, 'sub-123');
+      expect(parsed.precheckWarningsTr, ['Enerji tutarsız görünüyor.']);
+    });
   });
 }

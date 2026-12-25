@@ -7,7 +7,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.main import create_app
+from app.routers.products import get_submission_gemini_client
 from app.schemas.alternative import NutritionDiffOut, ProductGroupOut
 from app.schemas.product import (
     NutritionFactsItem,
@@ -18,18 +20,31 @@ from app.schemas.product import (
 )
 from app.services.alternatives import find_alternatives
 from app.services.dictionary_loader import get_ingredient_dictionary
+from app.services.gemini_client import GeminiClient
 from app.services.ingredient_diff import compute_ingredient_diff
 from app.services.product_store import (
     ProductCatalogStore,
     get_product_store,
     load_brand_products_csv,
 )
+from app.services.submission_store import SubmissionStore, get_submission_store
+
+_TEST_ADMIN_KEY = "test-brand-admin-key"
 
 
 def _make_brand_client() -> TestClient:
+    settings = Settings(
+        admin_api_key=_TEST_ADMIN_KEY,
+        gemini_enabled=False,
+        gemini_api_key="",
+        api_rate_limit_per_minute=0,
+    )
     store = ProductCatalogStore(supabase_db=None, include_brand_csv=True)
-    app = create_app()
+    sub_store = SubmissionStore(supabase_db=None)
+    app = create_app(settings_override=settings)
     app.dependency_overrides[get_product_store] = lambda: store
+    app.dependency_overrides[get_submission_store] = lambda: sub_store
+    app.dependency_overrides[get_submission_gemini_client] = lambda: GeminiClient(settings)
     return TestClient(app)
 
 
@@ -298,7 +313,16 @@ def test_product_groups_endpoint_and_group_contribution_flow() -> None:
         },
     )
     assert create_resp.status_code == 200
-    assert create_resp.json()["product"]["product_group_key"] == "milk_plain_200ml"
+    c_body = create_resp.json()
+    assert c_body["moderation_status"] == "pending"
+    assert c_body["product"]["product_group_key"] == "milk_plain_200ml"
+
+    # Yönetici onayı ile canlı kataloğa eklensin
+    approve_resp = client.post(
+        f"/v1/admin/submissions/{c_body['submission_id']}/approve",
+        headers={"X-Admin-Key": _TEST_ADMIN_KEY},
+    )
+    assert approve_resp.status_code == 200
 
     # Barkod analizinde product_group_key geri dönmeli
     an_resp = client.post(

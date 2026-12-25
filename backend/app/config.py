@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     supabase_secret_key: str = ""
     supabase_timeout_seconds: float = 8.0
 
+    # Yönetici moderasyon anahtarı (Faz 1 — yalnızca sunucu .env dosyasından okunur;
+    # boş bırakılırsa admin onay/red uçları güvenli biçimde 503 döner)
+    admin_api_key: str = ""
+
     # Gemini API ayarları (isteğe bağlı — boş veya kapalıysa sistem deterministik çalışır)
     gemini_enabled: bool = True
     gemini_api_key: str = ""

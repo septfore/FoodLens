@@ -459,25 +459,40 @@ class AlternativesComparison {
   }
 }
 
-/// `POST /v1/products` ile kaydedilen ürün katkısının yanıtı.
+/// `POST /v1/products` ile moderasyon kuyruğuna gönderilen ürün katkısının yanıtı.
 class ProductContributionResult {
   const ProductContributionResult({
     required this.product,
     required this.savedToSupabase,
     required this.messageTr,
+    this.submissionId,
+    this.moderationStatus = 'pending',
+    this.precheckWarningsTr = const <String>[],
   });
 
   final Product product;
   final bool savedToSupabase;
   final String messageTr;
+  final String? submissionId;
+  final String moderationStatus; // 'pending' | 'approved'
+  final List<String> precheckWarningsTr;
+
+  bool get isPendingModeration => moderationStatus != 'approved';
 
   factory ProductContributionResult.fromJson(Map<String, dynamic> json) {
     final rawProduct = json['product'] as Map<String, dynamic>? ?? const {};
+    final rawPrecheck = json['precheck'] as Map<String, dynamic>?;
+    final rawWarnings = rawPrecheck?['warnings_tr'];
     return ProductContributionResult(
       product: Product.fromJson(rawProduct),
       savedToSupabase: json['saved_to_supabase'] as bool? ?? false,
       messageTr:
-          json['message_tr'] as String? ?? 'Ürün kataloğa kaydedildi.',
+          json['message_tr'] as String? ?? 'Ürün inceleme kuyruğuna alındı.',
+      submissionId: json['submission_id'] as String?,
+      moderationStatus: json['moderation_status'] as String? ?? 'pending',
+      precheckWarningsTr: rawWarnings is List
+          ? rawWarnings.whereType<String>().toList()
+          : const <String>[],
     );
   }
 }

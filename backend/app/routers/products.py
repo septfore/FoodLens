@@ -1,8 +1,7 @@
-"""Ürün sorgulama (`GET /v1/products/{barcode}`) ve ortak ürün/besin katkısı (`POST /v1/products`)."""
+"""Ürün sorgulama (`GET /v1/products/{barcode}`) ve moderasyon kuyruğuna ürün katkısı (`POST /v1/products`)."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends
@@ -12,22 +11,21 @@ from app.errors import AppError
 from app.schemas.alternative import (
     ProductContributionRequest,
     ProductContributionResponse,
-    ProductGroupOut,
 )
-from app.schemas.product import (
-    NutritionBasis,
-    NutritionFactsItem,
-    ProductQuantity,
-    ProductResponse,
-    ProductScores,
-    ProductSourceInfo,
+from app.schemas.product import ProductResponse
+from app.services.dictionary_loader import (
+    IngredientDictionary,
+    get_ingredient_dictionary,
 )
+from app.services.gemini_client import GeminiClient
 from app.services.off_client import OpenFoodFactsClient
 from app.services.off_normalizer import normalize_barcode
-from app.services.product_store import (
-    ProductCatalogStore,
-    compute_product_data_quality,
-    get_product_store,
+from app.services.product_store import ProductCatalogStore, get_product_store
+from app.services.submission_precheck import run_submission_precheck
+from app.services.submission_store import (
+    SubmissionStore,
+    build_product_from_contribution,
+    get_submission_store,
 )
 
 router = APIRouter(prefix="/v1/products", tags=["Ürünler"])
@@ -37,6 +35,12 @@ router = APIRouter(prefix="/v1/products", tags=["Ürünler"])
 def get_off_client() -> OpenFoodFactsClient:
     """Paylaşılan (önbellekli) OpenFoodFactsClient örneğini döner."""
     return OpenFoodFactsClient(get_settings())
+
+
+@lru_cache(maxsize=1)
+def get_submission_gemini_client() -> GeminiClient:
+    """Moderasyon ön-kontrolü için paylaşılan Gemini istemcisi."""
+    return GeminiClient(get_settings())
 
 
 @router.get(
@@ -79,11 +83,14 @@ async def get_product_by_barcode(
 @router.post(
     "",
     response_model=ProductContributionResponse,
-    summary="Eksik ürün ve besin değerlerini ortak kataloğa ekle / güncelle",
+    summary="Eksik ürün ve besin değerlerini moderasyon kuyruğuna (`pending`) gönder",
 )
 async def contribute_product(
     body: ProductContributionRequest,
     product_store: ProductCatalogStore = Depends(get_product_store),
+    submission_store: SubmissionStore = Depends(get_submission_store),
+    dictionary: IngredientDictionary = Depends(get_ingredient_dictionary),
+    gemini_client: GeminiClient = Depends(get_submission_gemini_client),
 ) -> ProductContributionResponse:
     cleaned = normalize_barcode(body.barcode)
     if cleaned is None:
@@ -93,116 +100,36 @@ async def contribute_product(
             message="Geçersiz barkod biçimi. 8 ile 14 hane arasında rakam girin.",
         )
 
-    basis: NutritionBasis = "per_100ml" if body.quantity_unit == "ml" else "per_100g"
-    has_any_nutrition = any(
-        val is not None
-        for val in (
-            body.energy_kcal,
-            body.fat_g,
-            body.saturated_fat_g,
-            body.carbohydrates_g,
-            body.sugars_g,
-            body.fiber_g,
-            body.protein_g,
-            body.salt_g,
-        )
+    precheck = await run_submission_precheck(
+        cleaned_barcode=cleaned,
+        body=body,
+        dictionary=dictionary,
+        product_store=product_store,
+        gemini_client=gemini_client,
     )
-    nutrition_list = (
-        [
-            NutritionFactsItem(
-                basis=basis,
-                energy_kcal=body.energy_kcal,
-                fat_g=body.fat_g,
-                saturated_fat_g=body.saturated_fat_g,
-                carbohydrates_g=body.carbohydrates_g,
-                sugars_g=body.sugars_g,
-                fiber_g=body.fiber_g,
-                protein_g=body.protein_g,
-                salt_g=body.salt_g,
-            )
-        ]
-        if has_any_nutrition
-        else []
+    submission, saved_remote = await submission_store.create(
+        cleaned_barcode=cleaned,
+        payload=body,
+        precheck=precheck,
     )
-
-    quantity = ProductQuantity(
-        value=body.quantity_value,
-        unit=body.quantity_unit,
-        raw=(
-            f"{body.quantity_value:g} {body.quantity_unit}"
-            if body.quantity_value is not None
-            else body.quantity_unit
-        ),
-    )
-    quality = compute_product_data_quality(
-        ingredients_text=body.ingredients_text,
-        nutrition=nutrition_list,
-        quantity=quantity,
-    )
-    scores = (
-        ProductScores(
-            nutriscore_grade=body.nutriscore_grade,
-            nova_group=body.nova_group,
-            source="curated",
-        )
-        if (body.nutriscore_grade is not None or body.nova_group is not None)
-        else None
-    )
-
-    if body.product_group_key:
-        existing_group = await product_store.get_product_group(body.product_group_key)
-        if existing_group is None:
-            await product_store.save_product_group(
-                ProductGroupOut(
-                    key=body.product_group_key,
-                    name_tr=(
-                        body.product_group_name_tr.strip()
-                        if body.product_group_name_tr
-                        and body.product_group_name_tr.strip()
-                        else body.product_group_key.replace("_", " ").title()
-                    ),
-                    parent_category_tag=body.category_tag.strip().lower(),
-                    expected_unit=body.quantity_unit,
-                    target_pack_value=body.quantity_value,
-                )
-            )
-
-    now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    product = ProductResponse(
-        barcode=cleaned,
-        name=body.name.strip(),
-        brand=body.brand.strip() if body.brand and body.brand.strip() else None,
-        category_tag=body.category_tag.strip().lower(),
-        product_group_key=body.product_group_key,
-        quantity=quantity,
-        ingredients_text=body.ingredients_text.strip(),
-        ingredients_lang=body.ingredients_lang,
-        declared_allergens=[],
-        nutrition=nutrition_list,
-        scores=scores,
-        data_quality=quality,
-        source=ProductSourceInfo(
-            type="curated",
-            label_tr="FoodWise Doğrulanmış Katalog",
-            verification="curated",
-            last_modified=now_utc,
-            attribution="Kullanıcı tarafından doğrulanıp eklenen ürün ve besin verisi.",
-        ),
-        cached=False,
-    )
-
-    saved_product, saved_remote = await product_store.save_product(
-        product,
-        persist_remote=True,
+    preview_product = build_product_from_contribution(
+        cleaned_barcode=cleaned,
+        body=body,
+        approved_curated=False,
     )
 
     msg = (
-        "Ürün ve besin değerleri ortak Supabase veritabanına kaydedildi."
+        "Ürün öneriniz inceleme kuyruğuna alındı. Kendi cihazınızda hemen analiz "
+        "edebilirsiniz; yönetici onayından sonra ortak kataloğa eklenecektir."
         if saved_remote
-        else "Ürün yerel kataloğa kaydedildi (Supabase şu an erişilemediği için oturum belleğinde tutuluyor)."
+        else "Ürün öneriniz yerel inceleme kuyruğuna alındı (Supabase erişilemedi). "
+        "Kendi cihazınızda hemen analiz edebilirsiniz."
     )
     return ProductContributionResponse(
-        product=saved_product.model_dump(),
+        product=preview_product.model_dump(),
         saved_to_supabase=saved_remote,
+        submission_id=submission.id,
+        moderation_status="pending",
+        precheck=precheck.model_dump(),
         message_tr=msg,
     )

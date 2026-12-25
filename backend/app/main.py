@@ -11,6 +11,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings, get_settings
 from app.errors import AppError
+from app.routers.admin_panel import router as admin_panel_router
+from app.routers.admin_submissions import router as admin_submissions_router
 from app.routers.alternatives import router as alternatives_router
 from app.routers.analyses import router as analyses_router
 from app.routers.compare import router as compare_router
@@ -49,6 +51,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             "tek kapı backend servisi."
         ),
     )
+    app.state.settings = settings
 
     app.add_middleware(
         CORSMiddleware,
@@ -90,8 +93,12 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.url.path.startswith("/v1/analyses") or request.url.path.startswith(
-            "/v1/compare"
+        if (
+            request.url.path.startswith("/v1/analyses")
+            or request.url.path.startswith("/v1/compare")
+            or request.url.path.startswith("/v1/admin")
+            or request.url.path == "/admin"
+            or request.url.path.startswith("/admin/")
         ):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -146,6 +153,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(products_router)
+    app.include_router(admin_submissions_router)
+    app.include_router(admin_panel_router)
     app.include_router(alternatives_router)
     app.include_router(compare_router)
     app.include_router(restrictions_router)

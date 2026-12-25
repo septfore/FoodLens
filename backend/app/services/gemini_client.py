@@ -42,6 +42,26 @@ _SYSTEM_INSTRUCTION = (
     "5. Do NOT give medical advice, safety ratings, or free-text health claims."
 )
 
+_PRECHECK_SYSTEM_INSTRUCTION = (
+    "You are a food product data quality reviewer for a Turkish food catalog moderation queue. "
+    "Return ONLY valid JSON matching the provided schema. "
+    "Check whether the submitted product name, category, ingredients list, and 100g/100ml nutrition facts look plausible and self-consistent. "
+    "Flag obvious spam, gibberish, mismatched category/ingredients (e.g., chocolate listed as plain milk), or extreme nutrition typos. "
+    "Keep `summary_tr` concise (1-2 Turkish sentences). Never claim a product is 'safe' or 'healthy'."
+)
+
+_PRECHECK_RESPONSE_SCHEMA: dict = {
+    "type": "OBJECT",
+    "properties": {
+        "summary_tr": {"type": "STRING"},
+        "flags": {
+            "type": "ARRAY",
+            "items": {"type": "STRING"},
+        },
+    },
+    "required": ["summary_tr", "flags"],
+}
+
 
 @dataclass(frozen=True)
 class GeminiClientResult:
@@ -224,6 +244,85 @@ class GeminiClient:
             reason=last_failure_reason,
             model=self._model,
         )
+
+    async def precheck_submission(
+        self,
+        *,
+        name: str,
+        brand: str | None,
+        category_tag: str,
+        ingredients_text: str,
+        nutrition_summary: dict[str, float | None],
+    ) -> tuple[str, str | None, list[str]]:
+        """Moderasyon kuyruğundaki ürün önerisi için isteğe bağlı Gemini ön-kontrolü.
+
+        Gizlilik ilkesi: Yalnızca ürün bilgileri gönderilir, kişisel veri alınmaz.
+        Herhangi bir hata durumunda istisna fırlatmaz; `(status, summary_tr, flags)` döner.
+        """
+        if not self._enabled or not self._api_key:
+            return "skipped", None, []
+
+        if not self._try_acquire_quota(self._clock()):
+            return "failed", None, []
+
+        prompt = (
+            f"Ürün adı: {name}\n"
+            f"Marka: {brand or '-'}\n"
+            f"Kategori: {category_tag}\n"
+            f"İçindekiler: {ingredients_text[:1500]}\n"
+            f"Besin (100g/100ml): {json.dumps(nutrition_summary, ensure_ascii=False)}"
+        )
+        generation_config: dict = {
+            "responseMimeType": "application/json",
+            "responseSchema": _PRECHECK_RESPONSE_SCHEMA,
+            "maxOutputTokens": 512,
+        }
+        if self._model.startswith("gemini-3"):
+            generation_config["thinkingConfig"] = {"thinkingLevel": "low"}
+        else:
+            generation_config["temperature"] = 0.0
+
+        payload = {
+            "systemInstruction": {
+                "parts": [{"text": _PRECHECK_SYSTEM_INSTRUCTION}],
+            },
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": generation_config,
+        }
+        url = f"{self._base_url}/v1beta/models/{self._model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self._api_key,
+        }
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=min(self._timeout, 12.0),
+                transport=self._transport,
+            ) as client:
+                response = await client.post(url, headers=headers, json=payload)
+        except (httpx.TimeoutException, httpx.HTTPError):
+            return "failed", None, []
+
+        if response.status_code != 200:
+            return "failed", None, []
+
+        try:
+            data = response.json()
+            text_out = (
+                data["candidates"][0]["content"]["parts"][0]["text"]
+            )
+            parsed = json.loads(text_out)
+            summary_tr = str(parsed.get("summary_tr") or "").strip()[:400] or None
+            raw_flags = parsed.get("flags")
+            flags = (
+                [str(f).strip()[:200] for f in raw_flags if str(f).strip()][:6]
+                if isinstance(raw_flags, list)
+                else []
+            )
+            return "used", summary_tr, flags
+        except (ValueError, KeyError, IndexError, TypeError):
+            return "failed", None, []
 
     def _build_cache_key(self, text: str) -> str:
         normalized = normalize_for_match(text)

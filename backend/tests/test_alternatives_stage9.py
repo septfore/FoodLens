@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.main import create_app
+from app.routers.products import get_submission_gemini_client
 from app.schemas.product import (
     NutritionFactsItem,
     ProductDataQuality,
@@ -20,19 +22,32 @@ from app.services.alternatives import (
     find_alternatives,
 )
 from app.services.dictionary_loader import get_ingredient_dictionary
+from app.services.gemini_client import GeminiClient
 from app.services.product_store import ProductCatalogStore, get_product_store
+from app.services.submission_store import SubmissionStore, get_submission_store
+
+_TEST_ADMIN_KEY = "test-admin-secret-key"
 
 
 def _make_app_client() -> TestClient:
     # Aşama 9 birim testleri izole demo_products.json test fixture'ı ile çalışır;
     # canlı uygulama (varsayılan) yalnızca gerçek OFF Türkiye CSV + Supabase kullanır.
+    settings = Settings(
+        admin_api_key=_TEST_ADMIN_KEY,
+        gemini_enabled=False,
+        gemini_api_key="",
+        api_rate_limit_per_minute=0,
+    )
     store = ProductCatalogStore(
         supabase_db=None,
         include_demo_products=True,
         include_brand_csv=False,
     )
-    app = create_app()
+    sub_store = SubmissionStore(supabase_db=None)
+    app = create_app(settings_override=settings)
     app.dependency_overrides[get_product_store] = lambda: store
+    app.dependency_overrides[get_submission_store] = lambda: sub_store
+    app.dependency_overrides[get_submission_gemini_client] = lambda: GeminiClient(settings)
     return TestClient(app)
 
 
@@ -238,9 +253,20 @@ def test_product_contribution_updates_catalog_analysis_and_alternatives_pool() -
     )
     assert create_resp.status_code == 200
     c_body = create_resp.json()
+    assert c_body["moderation_status"] == "pending"
+    assert c_body["submission_id"]
     assert c_body["product"]["barcode"] == "8690000099999"
     assert c_body["product"]["data_quality"]["ingredients"] == "sufficient"
     assert c_body["product"]["data_quality"]["nutrition"] == "sufficient"
+
+    # Yönetici onayından sonra ortak kataloğa (`curated`) terfi etmeli
+    approve_resp = client.post(
+        f"/v1/admin/submissions/{c_body['submission_id']}/approve",
+        headers={"X-Admin-Key": _TEST_ADMIN_KEY},
+        json={"reviewer_note": "Ambalaj doğrulandı."},
+    )
+    assert approve_resp.status_code == 200
+    assert approve_resp.json()["submission"]["status"] == "approved"
 
     # 1. Barkodla geri okunabilmeli
     get_resp = client.get("/v1/products/8690000099999")

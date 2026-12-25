@@ -39,6 +39,10 @@ _VALID_RESTRICTION_CODES = frozenset(RESTRICTION_NAMES_TR.keys())
 _SAFE_BARCODE_RE = re.compile(r"^\d{8,14}$")
 _SAFE_CATEGORY_TAG_RE = re.compile(r"^[a-z0-9:_-]{2,80}$")
 _SAFE_GROUP_KEY_RE = re.compile(r"^[a-z0-9_-]{2,64}$")
+_SAFE_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+_VALID_SUBMISSION_STATUSES = frozenset({"pending", "approved", "rejected"})
 
 
 class SupabaseDatabaseClient:
@@ -451,6 +455,128 @@ class SupabaseDatabaseClient:
             )
 
         return product
+
+    # ------------------------------------------------------------------
+    # Faz 1: Eksik ürün moderasyon kuyruğu (`product_submissions`)
+    # ------------------------------------------------------------------
+
+    async def create_product_submission(
+        self,
+        *,
+        submission_id: str,
+        barcode: str,
+        payload_json: dict[str, Any],
+        ai_precheck_json: dict[str, Any],
+        submitted_at: str,
+    ) -> dict[str, Any]:
+        """Yeni bir kullanıcı ürün önerisini `pending` olarak Supabase'e ekler."""
+        if not _SAFE_BARCODE_RE.fullmatch(barcode):
+            raise AppError(
+                status_code=400,
+                code="INVALID_BARCODE",
+                message="Geçersiz barkod biçimi.",
+            )
+        row = {
+            "id": submission_id,
+            "barcode": barcode,
+            "status": "pending",
+            "payload_json": payload_json,
+            "ai_precheck_json": ai_precheck_json,
+            "submitted_at": submitted_at,
+        }
+        response = await self._request(
+            "POST",
+            "/rest/v1/product_submissions",
+            json_body=row,
+            prefer="return=representation",
+        )
+        data = response.json()
+        if isinstance(data, list) and data and isinstance(data[0], dict):
+            return data[0]
+        return row
+
+    async def list_product_submissions(
+        self,
+        *,
+        status: str | None = "pending",
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Moderasyon kuyruğundaki gönderimleri listeler."""
+        params: dict[str, str] = {
+            "select": "id,barcode,status,payload_json,ai_precheck_json,reviewer_note,submitted_at,reviewed_at",
+            "order": "submitted_at.desc",
+            "limit": str(max(1, min(limit, 200))),
+        }
+        if status:
+            cleaned = status.strip().lower()
+            if cleaned not in _VALID_SUBMISSION_STATUSES:
+                raise AppError(
+                    status_code=400,
+                    code="INVALID_SUBMISSION_STATUS",
+                    message="Geçersiz moderasyon durumu (pending, approved, rejected).",
+                )
+            params["status"] = f"eq.{cleaned}"
+
+        response = await self._request(
+            "GET",
+            "/rest/v1/product_submissions",
+            params=params,
+        )
+        rows = response.json()
+        if not isinstance(rows, list):
+            return []
+        return [r for r in rows if isinstance(r, dict)]
+
+    async def get_product_submission(self, submission_id: str) -> dict[str, Any] | None:
+        cleaned = submission_id.strip()
+        if not _SAFE_UUID_RE.fullmatch(cleaned):
+            return None
+        response = await self._request(
+            "GET",
+            "/rest/v1/product_submissions",
+            params={
+                "select": "id,barcode,status,payload_json,ai_precheck_json,reviewer_note,submitted_at,reviewed_at",
+                "id": f"eq.{cleaned}",
+                "limit": "1",
+            },
+        )
+        rows = response.json()
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return None
+        return rows[0]
+
+    async def update_product_submission_status(
+        self,
+        *,
+        submission_id: str,
+        status: str,
+        reviewer_note: str | None,
+        reviewed_at: str,
+    ) -> dict[str, Any] | None:
+        cleaned = submission_id.strip()
+        if not _SAFE_UUID_RE.fullmatch(cleaned):
+            return None
+        if status not in _VALID_SUBMISSION_STATUSES:
+            raise AppError(
+                status_code=400,
+                code="INVALID_SUBMISSION_STATUS",
+                message="Geçersiz moderasyon durumu.",
+            )
+        response = await self._request(
+            "PATCH",
+            "/rest/v1/product_submissions",
+            params={"id": f"eq.{cleaned}"},
+            json_body={
+                "status": status,
+                "reviewer_note": reviewer_note,
+                "reviewed_at": reviewed_at,
+            },
+            prefer="return=representation",
+        )
+        rows = response.json()
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return None
+        return rows[0]
 
 
 def _float_or_none(value: Any) -> float | None:

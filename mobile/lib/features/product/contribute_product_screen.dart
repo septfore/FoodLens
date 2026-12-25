@@ -294,10 +294,31 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
       if (analyzeAfterSave) {
         final restrictions = context.read<ProfileViewModel>().restrictions;
         final analysisRepo = context.read<AnalysisRepository>();
-        final analysis = await analysisRepo.analyzeBarcode(
-          barcode: contribution.product.barcode,
-          restrictions: restrictions,
-        );
+        AnalysisResult analysis;
+        if (contribution.isPendingModeration) {
+          // Onay bekleyen ürün ortak kataloğa henüz açılmadığı için kullanıcının
+          // kendi cihazında anında analiz edilir ve girdiği besin verisi eklenir.
+          final rawAnalysis = await analysisRepo.analyzeText(
+            inputType: AnalysisInputType.manual,
+            ingredientsText: _ingredientsController.text.trim(),
+            textConfirmedByUser: true,
+            restrictions: restrictions,
+            productName: contribution.product.name,
+            barcode: contribution.product.barcode,
+          );
+          analysis = rawAnalysis.copyWith(
+            brand: contribution.product.brand,
+            categoryTag: contribution.product.categoryTag,
+            productGroupKey: contribution.product.productGroupKey,
+            nutrition: contribution.product.nutrition.firstOrNull,
+            nutritionQuality: contribution.product.dataQuality.nutrition,
+          );
+        } else {
+          analysis = await analysisRepo.analyzeBarcode(
+            barcode: contribution.product.barcode,
+            restrictions: restrictions,
+          );
+        }
         if (!mounted) return;
         await context.read<HistoryViewModel>().addAnalysis(analysis);
         if (!mounted) return;
@@ -350,10 +371,10 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Eklediğin ürün ve besin değerleri kişisel veri '
-                        'içermeden ortak Supabase kataloğuna kaydedilir. Bir '
-                        'marka grubu seçtiğinde aynı üründeki diğer markalarla '
-                        'birebir karşılaştırılabilir.',
+                        'Gönderdiğin ürün önerisi veri güvenliği için önce '
+                        'inceleme kuyruğuna alınır. Kendi cihazında hemen '
+                        'analiz edebilirsin; yönetici onayından sonra tüm '
+                        'kullanıcılar için ortak kataloğa eklenir.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -594,7 +615,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
                     )
                   : const Icon(Icons.save_outlined),
               label: Text(
-                _isSaving ? 'Kaydediliyor...' : 'Kaydet ve Analiz Et',
+                _isSaving ? 'Gönderiliyor...' : 'Gönder ve Hemen Analiz Et',
               ),
             ),
             const SizedBox(height: 8),
@@ -602,7 +623,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
               onPressed: (_isSaving || _isScanningOcr)
                   ? null
                   : () => _submit(analyzeAfterSave: false),
-              child: const Text('Yalnızca Kataloğa Kaydet'),
+              child: const Text('Yalnızca İncelemeye Gönder'),
             ),
           ],
         ),
