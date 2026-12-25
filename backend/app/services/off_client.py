@@ -3,13 +3,16 @@
 Politika gereklilikleri:
 - Her istekte tanımlayıcı `User-Agent` başlığı gönderilir.
 - Yalnızca gereken alanlar (`fields`) istenir.
-- Tekrarlı barkod sorguları bellek önbelleğinden döner (Aşama 4'te PostgreSQL'e taşınacak).
-- Dakikalık istek sınırı korunur (OFF limiti 15 istek/dk; varsayılan 12 istek/dk).
+- Tekrarlı barkod ve kategori sorguları bellek önbelleğinden döner.
+- Barkod okuma (`12 istek/dk`) ve dinamik kategori araması (`8 istek/dk`)
+  birbirinin kotasını tüketmeyecek şekilde ayrı hız sınırı pencereleri kullanır.
 """
 
 from __future__ import annotations
 
 from collections import deque
+import logging
+import re
 import time
 from typing import Callable
 
@@ -19,6 +22,10 @@ from app.config import Settings
 from app.errors import AppError
 from app.schemas.product import ProductResponse
 from app.services.off_normalizer import normalize_barcode, normalize_off_product
+
+logger = logging.getLogger(__name__)
+
+_SAFE_SEARCH_TAG_RE = re.compile(r"^[a-z0-9:_-]{2,80}$")
 
 OFF_REQUESTED_FIELDS = ",".join(
     [
@@ -46,7 +53,7 @@ OFF_REQUESTED_FIELDS = ",".join(
 
 
 class OpenFoodFactsClient:
-    """Open Food Facts'ten ürün sorgulayan, önbellekleyen ve normalize eden servis."""
+    """Open Food Facts'ten ürün ve kategori adayı sorgulayan servis."""
 
     def __init__(
         self,
@@ -60,15 +67,26 @@ class OpenFoodFactsClient:
         self._timeout = settings.off_timeout_seconds
         self._cache_ttl = settings.off_cache_ttl_seconds
         self._max_rpm = settings.off_max_requests_per_minute
+
+        self._live_search_enabled = settings.off_live_category_search_enabled
+        self._search_timeout = settings.off_search_timeout_seconds
+        self._search_cache_ttl = settings.off_search_cache_ttl_seconds
+        self._search_max_rpm = settings.off_search_max_requests_per_minute
+
         self._transport = transport
         self._clock = clock
 
         self._cache: dict[str, tuple[float, ProductResponse]] = {}
         self._request_timestamps: deque[float] = deque()
 
+        self._search_cache: dict[str, tuple[float, list[ProductResponse]]] = {}
+        self._search_request_timestamps: deque[float] = deque()
+
     def clear_cache(self) -> None:
         self._cache.clear()
         self._request_timestamps.clear()
+        self._search_cache.clear()
+        self._search_request_timestamps.clear()
 
     async def fetch_product(self, raw_barcode: str) -> ProductResponse:
         barcode = normalize_barcode(raw_barcode)
@@ -179,6 +197,120 @@ class OpenFoodFactsClient:
         )
         self._cache[barcode] = (self._clock() + self._cache_ttl, product)
         return product
+
+    async def search_by_category(
+        self,
+        category_tag: str | None,
+        *,
+        limit: int = 12,
+        country: str = "turkey",
+    ) -> list[ProductResponse]:
+        """Verilen OFF kategorisindeki gerçek ürünleri izole kota + önbellekle çeker.
+
+        Ağ hatası, zaman aşımı veya hız sınırında asla hata fırlatmaz; boş liste
+        dönerek eldeki yerel/Supabase adaylarıyla güvenli devam edilmesini sağlar.
+        """
+        if not self._live_search_enabled or not category_tag:
+            return []
+
+        cleaned = category_tag.strip().lower()
+        if not _SAFE_SEARCH_TAG_RE.fullmatch(cleaned):
+            return []
+
+        slug = cleaned.removeprefix("en:")
+        if ":" in slug:
+            # Yalnızca standart İngilizce OFF taksonomi etiketleriyle arama yapılır
+            return []
+
+        now = self._clock()
+        cache_key = f"{country}:{slug}"
+        cached_entry = self._search_cache.get(cache_key)
+        if cached_entry is not None:
+            expires_at, products = cached_entry
+            if now < expires_at:
+                return list(products[:limit])
+            del self._search_cache[cache_key]
+
+        if not self._consume_search_rate_slot(now):
+            logger.info("OFF kategori arama kotası dolu; canlı arama atlandı (%s).", slug)
+            return []
+
+        url = f"{self._base_url}/api/v2/search"
+        headers = {
+            "User-Agent": self._user_agent,
+            "Accept": "application/json",
+        }
+        params: dict[str, str] = {
+            "categories_tags_en": slug,
+            "page_size": str(max(6, min(limit * 2, 24))),
+            "fields": f"code,{OFF_REQUESTED_FIELDS}",
+        }
+        if country:
+            params["countries_tags_en"] = country
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._search_timeout,
+                transport=self._transport,
+            ) as client:
+                response = await client.get(url, headers=headers, params=params)
+        except (httpx.TimeoutException, httpx.HTTPError) as exc:
+            logger.warning("OFF canlı kategori araması atlandı (%s): %s", slug, exc)
+            return []
+
+        if response.status_code != 200:
+            logger.warning(
+                "OFF canlı kategori araması HTTP %s döndü (%s).",
+                response.status_code,
+                slug,
+            )
+            return []
+
+        try:
+            payload = response.json()
+        except ValueError:
+            return []
+
+        raw_products = payload.get("products")
+        if not isinstance(raw_products, list):
+            return []
+
+        normalized: list[ProductResponse] = []
+        seen_barcodes: set[str] = set()
+        for raw in raw_products:
+            if not isinstance(raw, dict):
+                continue
+            barcode = normalize_barcode(str(raw.get("code") or ""))
+            if not barcode or barcode in seen_barcodes:
+                continue
+            seen_barcodes.add(barcode)
+
+            product = normalize_off_product(barcode, raw, cached=False)
+            if not product.ingredients_text or not product.nutrition:
+                continue
+            if not product.category_tag:
+                product = product.model_copy(update={"category_tag": f"en:{slug}"})
+            normalized.append(product)
+            if len(normalized) >= limit:
+                break
+
+        ttl = self._search_cache_ttl if normalized else min(300, self._search_cache_ttl)
+        self._search_cache[cache_key] = (self._clock() + ttl, normalized)
+        return list(normalized)
+
+    def _consume_search_rate_slot(self, now: float) -> bool:
+        if self._search_max_rpm <= 0:
+            return True
+        window_start = now - 60.0
+        while (
+            self._search_request_timestamps
+            and self._search_request_timestamps[0] < window_start
+        ):
+            self._search_request_timestamps.popleft()
+        if len(self._search_request_timestamps) >= self._search_max_rpm:
+            return False
+        self._search_request_timestamps.append(now)
+        return True
 
     def _enforce_rate_limit(self, now: float) -> None:
         window_start = now - 60.0

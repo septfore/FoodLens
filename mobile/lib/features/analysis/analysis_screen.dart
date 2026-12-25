@@ -8,8 +8,10 @@ import '../../core/widgets/rename_analysis_dialog.dart';
 import '../../core/widgets/source_chip.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../models/analysis_result.dart';
+import '../../models/compare_result.dart';
 import '../../models/enums.dart';
 import '../alternatives/alternatives_screen.dart';
+import '../compare/compare_products_screen.dart';
 import '../history/history_view_model.dart';
 import '../product/contribute_product_screen.dart';
 
@@ -326,6 +328,17 @@ class AnalysisScreen extends StatelessWidget {
                   ? 'Diğer Markalarla Karşılaştır'
                   : 'Marka / Alternatif Karşılaştır',
             ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed(
+              AppRoutes.compare,
+              arguments: CompareProductsArgs(
+                initialProductA: CompareItemInput.fromAnalysis(current),
+              ),
+            ),
+            icon: const Icon(Icons.view_column_outlined, size: 18),
+            label: const Text('Başka Bir Ürünle Yan Yana Kıyasla'),
           ),
           const SizedBox(height: 16),
 

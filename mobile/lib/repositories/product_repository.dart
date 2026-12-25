@@ -1,6 +1,7 @@
 import '../core/api_client.dart';
 import '../models/alternative.dart';
 import '../models/analysis_result.dart';
+import '../models/compare_result.dart';
 import '../models/enums.dart';
 import '../models/product.dart';
 import '../models/user_restriction.dart';
@@ -146,5 +147,23 @@ class ProductRepository {
       },
     );
     return AlternativesComparison.fromJson(json);
+  }
+
+  /// Herhangi iki ürünü (barkod, geçmiş veya OCR etiketi) yan yana karşılaştırır
+  /// (`POST /v1/compare`).
+  Future<DirectComparisonResult> compareProducts({
+    required CompareItemInput productA,
+    required CompareItemInput productB,
+    required List<UserRestriction> restrictions,
+  }) async {
+    final json = await _apiClient.postJson(
+      '/v1/compare',
+      body: {
+        'product_a': productA.toApiJson(),
+        'product_b': productB.toApiJson(),
+        'restrictions': [for (final r in restrictions) r.toApiInputJson()],
+      },
+    );
+    return DirectComparisonResult.fromJson(json);
   }
 }

@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     off_cache_ttl_seconds: int = 3600
     # OFF ürün okuma sınırı 15 istek/dk; güvenlik payı ile 12 istek/dk uyguluyoruz.
     off_max_requests_per_minute: int = 12
+    # Dinamik OFF kategori araması (Supabase'te yeterli aday yoksa devreye girer)
+    off_live_category_search_enabled: bool = True
+    off_search_timeout_seconds: float = 6.0
+    off_search_cache_ttl_seconds: int = 1800
+    off_search_max_requests_per_minute: int = 8
 
     # Supabase ayarları (yalnızca .env'den okunur)
     supabase_url: str = ""

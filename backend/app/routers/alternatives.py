@@ -114,6 +114,7 @@ async def post_product_alternatives(
 async def post_category_alternatives(
     body: CategoryAlternativesRequest,
     limit: int = Query(default=5, ge=1, le=20),
+    off_client: OpenFoodFactsClient = Depends(get_off_client),
     product_store: ProductCatalogStore = Depends(get_product_store),
     dictionary: IngredientDictionary = Depends(get_ingredient_dictionary),
 ) -> AlternativesResponse:
@@ -150,6 +151,14 @@ async def post_category_alternatives(
         )
 
     candidates = await product_store.list_candidates_for_category(body.category_tag)
+    candidates = await _enrich_category_candidates_from_off(
+        category_tag=body.category_tag,
+        candidates=candidates,
+        exclude_barcode=body.exclude_barcode,
+        comparison_basis=body.comparison_basis,
+        off_client=off_client,
+        product_store=product_store,
+    )
     return find_alternatives(
         category_tag=body.category_tag,
         candidates=candidates,
@@ -214,14 +223,22 @@ async def _compute_barcode_alternatives(
             if product_group and not category_tag:
                 category_tag = product_group.parent_category_tag
 
-    if comparison_mode == "category":
-        candidates = await product_store.list_candidates_for_category(category_tag)
-
     comparison_basis = resolve_product_comparison_basis(target)
     target_nutrition = next(
         (n for n in target.nutrition if n.basis == comparison_basis),
         None,
     )
+
+    if comparison_mode == "category":
+        candidates = await product_store.list_candidates_for_category(category_tag)
+        candidates = await _enrich_category_candidates_from_off(
+            category_tag=category_tag,
+            candidates=candidates,
+            exclude_barcode=target.barcode,
+            comparison_basis=comparison_basis,
+            off_client=off_client,
+            product_store=product_store,
+        )
 
     return find_alternatives(
         category_tag=category_tag,
@@ -241,3 +258,42 @@ async def _compute_barcode_alternatives(
         target_nutrition=target_nutrition,
         limit=limit,
     )
+
+
+async def _enrich_category_candidates_from_off(
+    *,
+    category_tag: str | None,
+    candidates: list,
+    exclude_barcode: str | None,
+    comparison_basis: str | None,
+    off_client: OpenFoodFactsClient,
+    product_store: ProductCatalogStore,
+    min_existing_candidates: int = 3,
+) -> list:
+    """Supabase/yerel aynı-birimli aday havuzu zayıfsa (< 3) canlı OFF Türkiye'den çeker."""
+    if not category_tag:
+        return candidates
+
+    other_count = sum(
+        1
+        for c in candidates
+        if (not exclude_barcode or c.barcode != exclude_barcode)
+        and (
+            comparison_basis is None
+            or resolve_product_comparison_basis(c) == comparison_basis
+        )
+    )
+    if other_count >= min_existing_candidates:
+        return candidates
+
+    off_items = await off_client.search_by_category(category_tag, limit=12)
+    if not off_items:
+        return candidates
+
+    await product_store.cache_off_products(off_items)
+
+    merged_by_barcode = {c.barcode: c for c in candidates}
+    for item in off_items:
+        if item.barcode not in merged_by_barcode:
+            merged_by_barcode[item.barcode] = item
+    return list(merged_by_barcode.values())

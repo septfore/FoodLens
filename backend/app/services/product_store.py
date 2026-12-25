@@ -16,6 +16,7 @@ Sorumluluklar:
 
 from __future__ import annotations
 
+import asyncio
 import csv
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -639,6 +640,45 @@ class ProductCatalogStore:
                 )
 
         return stamped, saved_to_supabase
+
+    async def cache_off_products(
+        self,
+        products: list[ProductResponse],
+        *,
+        max_remote_writes: int = 8,
+    ) -> int:
+        """Canlı OFF aramasından gelen ürünleri küratörlü kayıtları ezmeden önbellekler."""
+        to_persist: list[ProductResponse] = []
+        for product in products:
+            existing = self._local_by_barcode.get(product.barcode)
+            if existing is not None and existing.source.type == "curated":
+                continue
+            is_new = existing is None
+            self._local_by_barcode[product.barcode] = product
+            if is_new and len(to_persist) < max_remote_writes:
+                to_persist.append(product)
+
+        if not to_persist or self._db is None or not self._db.is_configured:
+            return 0
+
+        async def _persist_one(item: ProductResponse) -> bool:
+            try:
+                existing_remote = await self._db.get_product_by_barcode(item.barcode)
+                if existing_remote is not None and existing_remote.source.type == "curated":
+                    self._local_by_barcode[existing_remote.barcode] = existing_remote
+                    return False
+                await self._db.upsert_product(item)
+                return True
+            except AppError as exc:
+                logger.warning(
+                    "OFF arama ürünü Supabase'e yazılamadı (%s · %s).",
+                    item.barcode,
+                    exc.code,
+                )
+                return False
+
+        results = await asyncio.gather(*(_persist_one(item) for item in to_persist))
+        return sum(1 for ok in results if ok)
 
     async def list_candidates_for_group(
         self,

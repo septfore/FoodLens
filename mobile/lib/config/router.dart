@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/widgets/error_view.dart';
 import '../features/alternatives/alternatives_screen.dart';
 import '../features/analysis/analysis_screen.dart';
+import '../features/compare/compare_products_screen.dart';
 import '../features/label_input/label_input_screen.dart';
 import '../features/product/contribute_product_screen.dart';
 import '../features/product/product_detail_screen.dart';
@@ -21,6 +22,7 @@ class AppRoutes {
   static const String labelInput = '/label-input';
   static const String analysis = '/analysis';
   static const String alternatives = '/alternatives';
+  static const String compare = '/compare';
   static const String contributeProduct = '/contribute-product';
 }
 
@@ -93,6 +95,15 @@ class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => AlternativesScreen(args: args),
+        );
+
+      case AppRoutes.compare:
+        final args = settings.arguments is CompareProductsArgs
+            ? settings.arguments! as CompareProductsArgs
+            : null;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => CompareProductsScreen(args: args),
         );
 
       case AppRoutes.contributeProduct:

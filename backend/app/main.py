@@ -13,6 +13,7 @@ from app.config import Settings, get_settings
 from app.errors import AppError
 from app.routers.alternatives import router as alternatives_router
 from app.routers.analyses import router as analyses_router
+from app.routers.compare import router as compare_router
 from app.routers.health import router as health_router
 from app.routers.products import router as products_router
 from app.routers.restrictions import router as restrictions_router
@@ -89,7 +90,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.url.path.startswith("/v1/analyses"):
+        if request.url.path.startswith("/v1/analyses") or request.url.path.startswith(
+            "/v1/compare"
+        ):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -144,6 +147,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(products_router)
     app.include_router(alternatives_router)
+    app.include_router(compare_router)
     app.include_router(restrictions_router)
     app.include_router(analyses_router)
     return app

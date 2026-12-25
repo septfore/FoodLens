@@ -263,13 +263,22 @@ def normalize_off_product(
 
     brand = _clean_str(raw.get("brands"))
 
-    # 2. En spesifik kategori etiketi
+    # 2. En spesifik kategori etiketi (mümkünse standart `en:` OFF taksonomisi)
     category_tag: str | None = None
     categories = raw.get("categories_tags")
     if isinstance(categories, list) and categories:
-        last_cat = _clean_str(categories[-1])
-        if last_cat:
-            category_tag = last_cat
+        en_tags = [
+            cleaned.lower()
+            for item in categories
+            if (cleaned := _clean_str(item)) is not None
+            and cleaned.lower().startswith("en:")
+        ]
+        if en_tags:
+            category_tag = en_tags[-1]
+        else:
+            last_cat = _clean_str(categories[-1])
+            if last_cat:
+                category_tag = last_cat.lower()
 
     # 3. Miktar ve birim
     quantity = _extract_quantity(raw)

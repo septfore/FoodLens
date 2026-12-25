@@ -8,10 +8,12 @@ import '../../core/widgets/disclaimer_card.dart';
 import '../../core/widgets/source_chip.dart';
 import '../../models/alternative.dart';
 import '../../models/analysis_result.dart';
+import '../../models/compare_result.dart';
 import '../../models/enums.dart';
 import '../../models/product.dart';
 import '../../repositories/analysis_repository.dart';
 import '../alternatives/alternatives_screen.dart';
+import '../compare/compare_products_screen.dart';
 import '../history/history_view_model.dart';
 import '../label_input/label_input_screen.dart';
 import '../profile/profile_view_model.dart';
@@ -435,6 +437,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pushNamed(
+                AppRoutes.compare,
+                arguments: CompareProductsArgs(
+                  initialProductA: CompareItemInput.fromProduct(product),
+                ),
+              ),
+              icon: const Icon(Icons.view_column_outlined, size: 18),
+              label: const Text('Başka Bir Ürünle Yan Yana Kıyasla'),
+            ),
           ),
           const SizedBox(height: 12),
 
