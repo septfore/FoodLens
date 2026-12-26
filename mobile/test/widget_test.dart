@@ -509,7 +509,7 @@ void main() {
         final repo = HealthRepository(
           ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
         );
-        final vm = BackendStatusViewModel(repo);
+        final vm = BackendStatusViewModel(repo, checkImmediately: false);
         await vm.checkConnection();
         expect(vm.state, BackendConnectionState.error);
 
