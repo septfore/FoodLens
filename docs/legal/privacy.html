@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodWise · Gizlilik Politikası / Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --border: #dce5e2;
+      --text: #142622;
+      --muted: #5a6f6a;
+      --primary: #0f766e;
+      --soft: #e6f4f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main { max-width: 820px; margin: 28px auto 56px; padding: 0 18px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 18px;
+    }
+    .callout {
+      background: var(--soft);
+      border-left: 4px solid var(--primary);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    h1, h2 { color: #115e59; }
+    h1 { margin-top: 0; font-size: 26px; }
+    h2 { font-size: 18px; margin-top: 22px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    a { color: var(--primary); }
+  </style>
+</head>
+<body>
+  <main>
+    <article class="card">
+      <h1>FoodWise Gizlilik Politikası</h1>
+      <p class="muted">Son güncelleme: 26 Aralık 2026 · <a href="./terms.html">Kullanım Koşulları (EULA)</a></p>
+
+      <div class="callout">
+        <strong>Özet:</strong> Alerjileriniz, çölyak/intolerans bilgileriniz, beslenme
+        tercihleriniz, profil adınız, profil fotoğrafınız ve analiz geçmişiniz
+        <strong>yalnızca kendi cihazınızda saklanır</strong>; sunucu veritabanında depolanmaz.
+      </div>
+
+      <h2>1. Cihazda Saklanan Veriler (Yerel)</h2>
+      <p>
+        FoodWise gizlilik öncelikli hibrit mimari ile çalışır. Beslenme kısıtlamalarınız,
+        profil adınız, avatar/profil fotoğrafınız ve geçmiş analiz kayıtlarınız yalnızca
+        cihazınızın yerel depolama alanında tutulur. Bir ürünü analiz ettiğinizde, yalnızca
+        o anki eşleştirme hesabını yapabilmek için seçili kısıtlama kodları anlık olarak
+        HTTPS üzerinden sunucuya iletilir ve sonuç döndükten sonra veritabanına kaydedilmez.
+      </p>
+
+      <h2>2. Hesap ve Abonelik İçin Tutulan Asgari Sunucu Verileri</h2>
+      <p>
+        Apple ile Giriş yaptığınızda veya FoodWise Pro aboneliği başlattığınızda
+        sunucumuzda (Supabase Auth &amp; PostgreSQL) yalnızca şu asgari teknik alanlar tutulur:
+      </p>
+      <ul>
+        <li>Anonim hesap kimliği (<code>user_id</code>) ve Apple giriş doğrulama bilgisi</li>
+        <li>Abonelik planı (<code>free</code> veya <code>pro</code>), yenileme ve bitiş tarihi</li>
+        <li>Haftalık akıllı işlem sayacı (Vision OCR ve 2 ürün karşılaştırma adedi)</li>
+      </ul>
+      <p>
+        Bu tablolarda hiçbir sağlık, alerji, hastalık veya beslenme tercihi bilgisi yer almaz.
+      </p>
+
+      <h2>3. Etiket Fotoğrafları ve Üçüncü Taraf Hizmetler</h2>
+      <ul>
+        <li><strong>Gemini Vision OCR (Google):</strong> Akıllı etiket okuma kullandığınızda yalnızca ürün ambalajı fotoğrafı metin ve besin tablosunu okumak amacıyla bellekte işlenir; diske veya veritabanına kaydedilmez ve kişisel kısıtlama profiliniz gönderilmez.</li>
+        <li><strong>Open Food Facts:</strong> Barkod sorguları açık ürün veritabanı Open Food Facts (ODbL) üzerinden yapılır; kullanıcı kimliği paylaşılmaz.</li>
+        <li><strong>RevenueCat &amp; Apple App Store:</strong> Abonelik satın alma, yenileme ve geri yükleme işlemleri Apple StoreKit ve RevenueCat aracılığıyla yalnızca anonim <code>user_id</code> eşleşmesiyle yürütülür.</li>
+      </ul>
+
+      <h2>4. Hesap ve Veri Silme Hakkı</h2>
+      <p>
+        Uygulama içinde <strong>Profil → Abonelik ve Hesap → Hesabımı Kalıcı Sil</strong>
+        düğmesini kullanarak Supabase Auth hesabınızı, sunucudaki tüm abonelik/kota
+        kayıtlarınızı ve cihazınızdaki yerel profil ile geçmiş verilerinizi tek adımda
+        kalıcı olarak silebilirsiniz.
+      </p>
+
+      <h2>5. İletişim</h2>
+      <p>
+        Gizlilik talepleriniz için GitHub proje sayfası üzerinden iletişime geçebilirsiniz:
+        <a href="https://github.com/septfore/FoodLens/issues">github.com/septfore/FoodLens</a>
+      </p>
+    </article>
+
+    <article class="card" lang="en">
+      <h1>Privacy Policy (English Summary)</h1>
+      <p class="muted">Last updated: December 26, 2026 · <a href="./terms.html">Terms of Use (EULA)</a></p>
+      <ul>
+        <li><strong>Health &amp; Allergy Data Stay On-Device:</strong> Allergies, intolerances, dietary restrictions, profile photo, and scan history are stored exclusively on your device and are never saved in our cloud database.</li>
+        <li><strong>Minimal Account &amp; Quota Data:</strong> When using Sign in with Apple or FoodWise Pro, our servers store only your account UUID (<code>user_id</code>), subscription status (<code>free</code> / <code>pro</code>), and weekly smart-action counter.</li>
+        <li><strong>Label Photos:</strong> Cropped packaging photos sent to Vision OCR are processed transiently in memory without personal health data and are not persisted.</li>
+        <li><strong>Permanent Account Deletion:</strong> You can permanently delete your account and all server-side entitlement/quota records at any time in-app via <em>Profile → Delete Account Permanently</em>.</li>
+      </ul>
+    </article>
+  </main>
+</body>
+</html>

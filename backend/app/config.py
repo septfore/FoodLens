@@ -49,7 +49,18 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_publishable_key: str = ""
     supabase_secret_key: str = ""
+    supabase_jwt_secret: str = ""
     supabase_timeout_seconds: float = 8.0
+
+    # Faz 4: Haftalık akıllı kullanım kotası ve RevenueCat abonelik ayarları
+    quota_enforcement_enabled: bool = True
+    free_weekly_smart_limit: int = 3
+    guest_weekly_smart_limit: int = 3
+    revenuecat_webhook_auth_header: str = ""
+    revenuecat_secret_api_key: str = ""
+    revenuecat_entitlement_id: str = "pro"
+    legal_privacy_url: str = "https://septfore.github.io/FoodLens/legal/privacy.html"
+    legal_terms_url: str = "https://septfore.github.io/FoodLens/legal/terms.html"
 
     # Yönetici moderasyon anahtarı (Faz 1 — yalnızca sunucu .env dosyasından okunur;
     # boş bırakılırsa admin onay/red uçları güvenli biçimde 503 döner)

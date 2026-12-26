@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Request
 
 from app.errors import AppError
+from app.routers.entitlements import (
+    extract_client_ip,
+    get_optional_authenticated_user,
+    get_quota_service,
+)
 from app.routers.products import get_off_client
 from app.schemas.compare import CompareItemInput, CompareRequest, CompareResponse
 from app.schemas.product import (
@@ -12,6 +17,7 @@ from app.schemas.product import (
     ProductResponse,
     ProductSourceInfo,
 )
+from app.services.auth_verifier import AuthenticatedUser
 from app.services.compare_service import compare_two_products
 from app.services.dictionary_loader import (
     IngredientDictionary,
@@ -24,6 +30,7 @@ from app.services.product_store import (
     compute_product_data_quality,
     get_product_store,
 )
+from app.services.quota_service import QuotaService
 
 router = APIRouter(tags=["Karşılaştırma"])
 
@@ -35,10 +42,21 @@ router = APIRouter(tags=["Karşılaştırma"])
 )
 async def compare_products(
     body: CompareRequest,
+    request: Request,
+    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
+    user: AuthenticatedUser | None = Depends(get_optional_authenticated_user),
+    quota_service: QuotaService = Depends(get_quota_service),
     off_client: OpenFoodFactsClient = Depends(get_off_client),
     product_store: ProductCatalogStore = Depends(get_product_store),
     dictionary: IngredientDictionary = Depends(get_ingredient_dictionary),
 ) -> CompareResponse:
+    client_ip = extract_client_ip(request)
+    await quota_service.ensure_smart_quota_available(
+        feature="compare",
+        user=user,
+        guest_id=x_guest_id,
+        client_ip=client_ip,
+    )
     resolved_a = await _resolve_item(
         body.product_a,
         slot_label="Ürün A",
@@ -51,12 +69,19 @@ async def compare_products(
         off_client=off_client,
         product_store=product_store,
     )
-    return compare_two_products(
+    response = compare_two_products(
         product_a=resolved_a,
         product_b=resolved_b,
         restrictions=body.restrictions,
         dictionary=dictionary,
     )
+    await quota_service.record_smart_usage(
+        feature="compare",
+        user=user,
+        guest_id=x_guest_id,
+        client_ip=client_ip,
+    )
+    return response
 
 
 async def _resolve_item(

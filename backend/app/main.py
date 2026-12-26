@@ -17,11 +17,16 @@ from app.routers.admin_submissions import router as admin_submissions_router
 from app.routers.alternatives import router as alternatives_router
 from app.routers.analyses import router as analyses_router
 from app.routers.compare import router as compare_router
+from app.routers.entitlements import router as entitlements_router
 from app.routers.health import router as health_router
 from app.routers.ocr import router as ocr_router
 from app.routers.products import router as products_router
 from app.routers.restrictions import router as restrictions_router
+from app.routers.webhooks import router as webhooks_router
 from app.schemas.common import ErrorDetail, ErrorResponse
+from app.services.auth_verifier import SupabaseAuthVerifier
+from app.services.quota_service import QuotaService
+from app.services.supabase_db import SupabaseDatabaseClient
 
 
 def _error_json(
@@ -65,13 +70,25 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         ),
     )
     app.state.settings = settings
+    app.state.auth_verifier = SupabaseAuthVerifier(settings)
+    quota_db = (
+        SupabaseDatabaseClient(settings)
+        if (settings.supabase_url and settings.supabase_secret_key)
+        else None
+    )
+    app.state.quota_service = QuotaService(settings, supabase_db=quota_db)
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Admin-Key",
+            "X-Guest-Id",
+        ],
     )
 
     # Temel istemci bazlı POST hız sınırı + HTTP güvenlik başlıkları
@@ -135,6 +152,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             or request.url.path.startswith("/v1/compare")
             or request.url.path.startswith("/v1/admin")
             or request.url.path.startswith("/v1/ocr")
+            or request.url.path.startswith("/v1/me")
+            or request.url.path.startswith("/v1/webhooks")
             or request.url.path == "/admin"
             or request.url.path.startswith("/admin/")
         ):
@@ -199,6 +218,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(restrictions_router)
     app.include_router(analyses_router)
     app.include_router(ocr_router)
+    app.include_router(entitlements_router)
+    app.include_router(webhooks_router)
     return app
 
 

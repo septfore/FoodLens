@@ -9,6 +9,8 @@ import '../features/product/contribute_product_screen.dart';
 import '../features/product/product_detail_screen.dart';
 import '../features/scan/scan_screen.dart';
 import '../features/shell/app_root_gate.dart';
+import '../features/subscription/legal_document_screen.dart';
+import '../features/subscription/paywall_screen.dart';
 import '../models/analysis_result.dart';
 import '../models/product.dart';
 
@@ -24,6 +26,8 @@ class AppRoutes {
   static const String alternatives = '/alternatives';
   static const String compare = '/compare';
   static const String contributeProduct = '/contribute-product';
+  static const String paywall = '/paywall';
+  static const String legalDocument = '/legal';
 }
 
 /// İsimli rota geçişlerini yöneten merkezi yönlendirici.
@@ -113,6 +117,24 @@ class AppRouter {
         return MaterialPageRoute<bool?>(
           settings: settings,
           builder: (_) => ContributeProductScreen(args: args),
+        );
+
+      case AppRoutes.paywall:
+        final args = settings.arguments is PaywallArgs
+            ? settings.arguments! as PaywallArgs
+            : null;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => PaywallScreen(args: args),
+        );
+
+      case AppRoutes.legalDocument:
+        final args = settings.arguments is LegalDocumentArgs
+            ? settings.arguments! as LegalDocumentArgs
+            : const LegalDocumentArgs(type: LegalDocumentType.privacyPolicy);
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => LegalDocumentScreen(args: args),
         );
 
       default:

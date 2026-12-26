@@ -9,6 +9,9 @@ enum ApiErrorType {
   /// 401 / 403 — oturum geçersiz veya yetki yok.
   unauthorized,
 
+  /// 402 — haftalık ücretsiz akıllı kullanım kotası doldu (Paywall açılmalı).
+  quotaExceeded,
+
   /// 404 — istenen kayıt veya uç nokta bulunamadı.
   notFound,
 
@@ -43,6 +46,12 @@ class ApiException implements Exception {
   final String? code;
   final int? statusCode;
   final String? suggestedAction;
+
+  bool get isQuotaExceeded =>
+      type == ApiErrorType.quotaExceeded ||
+      statusCode == 402 ||
+      code == 'WEEKLY_QUOTA_EXCEEDED' ||
+      suggestedAction == 'OPEN_PAYWALL';
 
   @override
   String toString() =>

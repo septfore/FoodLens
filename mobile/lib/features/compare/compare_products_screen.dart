@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +19,8 @@ import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 import '../scan/barcode_camera_view.dart';
+import '../subscription/entitlement_view_model.dart';
+import '../subscription/paywall_screen.dart';
 
 /// `CompareProductsScreen` açılırken ön-doldurulacak Ürün A / Ürün B bilgisi.
 class CompareProductsArgs {
@@ -187,12 +191,20 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
           mimeType: picked.mimeType,
           mode: 'full_label',
         );
+        if (mounted) {
+          unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
+        }
         if (vision.hasIngredients) {
           extractedItem = vision.toCompareItemInput(
             fallbackName: isSlotA ? 'Ürün A (Fotoğraf)' : 'Ürün B (Fotoğraf)',
           );
         }
-      } on ApiException {
+      } on ApiException catch (e) {
+        if (e.isQuotaExceeded && mounted) {
+          unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
+          await showPaywallScreen(context, triggerReason: e.message);
+          if (!mounted) return;
+        }
         if (ocrService.isSupported) {
           final fallback = await ocrService.recognizeBytes(
             picked.bytes,
@@ -364,6 +376,7 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
         restrictions: restrictions,
       );
       if (!mounted) return;
+      unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
       setState(() {
         _result = response;
         if (!response.hasBothPackNutrition) {
@@ -372,6 +385,12 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.isQuotaExceeded) {
+        unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
+        setState(() => _errorMessage = e.message);
+        await showPaywallScreen(context, triggerReason: e.message);
+        return;
+      }
       setState(() => _errorMessage = e.message);
     } catch (_) {
       if (!mounted) return;

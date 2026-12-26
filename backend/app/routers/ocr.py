@@ -17,18 +17,25 @@ import binascii
 from functools import lru_cache
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Request
 
 from app.config import get_settings
 from app.errors import AppError
+from app.routers.entitlements import (
+    extract_client_ip,
+    get_optional_authenticated_user,
+    get_quota_service,
+)
 from app.schemas.ocr import (
     OcrExtractRequest,
     OcrExtractResponse,
     OcrNutritionOut,
     OcrQuantityOut,
 )
+from app.services.auth_verifier import AuthenticatedUser
 from app.services.gemini_client import GeminiClient
 from app.services.off_normalizer import normalize_barcode
+from app.services.quota_service import QuotaService
 
 router = APIRouter(prefix="/v1/ocr", tags=["OCR (Vision)"])
 
@@ -323,11 +330,22 @@ def _normalize_vision_output(
 )
 async def extract_label_ocr(
     body: OcrExtractRequest,
+    request: Request,
+    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
+    user: AuthenticatedUser | None = Depends(get_optional_authenticated_user),
+    quota_service: QuotaService = Depends(get_quota_service),
     gemini_client: GeminiClient = Depends(get_vision_gemini_client),
 ) -> OcrExtractResponse:
     image_bytes, verified_mime = _decode_and_validate_image(
         body.image_base64,
         body.mime_type,
+    )
+    client_ip = extract_client_ip(request)
+    await quota_service.ensure_smart_quota_available(
+        feature="vision_ocr",
+        user=user,
+        guest_id=x_guest_id,
+        client_ip=client_ip,
     )
 
     result = await gemini_client.extract_label_from_image(
@@ -356,6 +374,14 @@ async def extract_label_ocr(
                 "veya cihaz içi OCR ile devam edebilirsiniz."
             ),
             suggested_action="USE_DEVICE_OCR",
+        )
+
+    if not result.cached:
+        await quota_service.record_smart_usage(
+            feature="vision_ocr",
+            user=user,
+            guest_id=x_guest_id,
+            client_ip=client_ip,
         )
 
     return _normalize_vision_output(

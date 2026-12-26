@@ -578,6 +578,197 @@ class SupabaseDatabaseClient:
             return None
         return rows[0]
 
+    # ------------------------------------------------------------------
+    # Faz 4: Abonelik hakları, haftalık kota ve RevenueCat webhook kayıtları
+    # (Gizlilik kuralı: Kişisel sağlık/alerji verisi ASLA saklanmaz)
+    # ------------------------------------------------------------------
+
+    async def get_user_entitlement(self, user_id: str) -> dict[str, Any] | None:
+        cleaned = user_id.strip().lower()
+        if not _SAFE_UUID_RE.fullmatch(cleaned):
+            return None
+        response = await self._request(
+            "GET",
+            "/rest/v1/user_entitlements",
+            params={
+                "select": "*",
+                "user_id": f"eq.{cleaned}",
+                "limit": "1",
+            },
+        )
+        rows = response.json()
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return None
+        return rows[0]
+
+    async def upsert_user_entitlement(self, row: dict[str, Any]) -> dict[str, Any]:
+        user_id = str(row.get("user_id") or "").strip().lower()
+        if not _SAFE_UUID_RE.fullmatch(user_id):
+            raise AppError(
+                status_code=400,
+                code="INVALID_USER_ID",
+                message="Geçersiz kullanıcı kimliği.",
+            )
+        payload = dict(row)
+        payload["user_id"] = user_id
+        payload["updated_at"] = (
+            datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        )
+        response = await self._request(
+            "POST",
+            "/rest/v1/user_entitlements",
+            params={"on_conflict": "user_id"},
+            json_body=payload,
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        rows = response.json()
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            return rows[0]
+        return payload
+
+    async def get_weekly_usage(
+        self,
+        *,
+        subject_key: str,
+        week_key: str,
+    ) -> dict[str, Any] | None:
+        response = await self._request(
+            "GET",
+            "/rest/v1/weekly_usage",
+            params={
+                "select": "subject_key,week_key,vision_ocr_count,compare_count,total_smart_count,updated_at",
+                "subject_key": f"eq.{subject_key}",
+                "week_key": f"eq.{week_key}",
+                "limit": "1",
+            },
+        )
+        rows = response.json()
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return None
+        return rows[0]
+
+    async def increment_weekly_usage(
+        self,
+        *,
+        subject_key: str,
+        week_key: str,
+        feature: str,
+    ) -> dict[str, int]:
+        """Önce atomik RPC'yi dener; migrasyon fonksiyonu yoksa upsert yedeğine düşer."""
+        try:
+            resp = await self._request(
+                "POST",
+                "/rest/v1/rpc/increment_weekly_usage",
+                json_body={
+                    "p_subject_key": subject_key,
+                    "p_week_key": week_key,
+                    "p_feature": feature,
+                },
+            )
+            data = resp.json()
+            row = data[0] if isinstance(data, list) and data else data
+            if isinstance(row, dict):
+                return {
+                    "vision_ocr_count": int(row.get("vision_ocr_count", 0)),
+                    "compare_count": int(row.get("compare_count", 0)),
+                    "total_smart_count": int(row.get("total_smart_count", 0)),
+                }
+        except AppError:
+            logger.debug(
+                "increment_weekly_usage RPC kullanılamadı; REST upsert yedeği çalışıyor."
+            )
+
+        existing = await self.get_weekly_usage(
+            subject_key=subject_key,
+            week_key=week_key,
+        )
+        ocr_count = int((existing or {}).get("vision_ocr_count", 0))
+        cmp_count = int((existing or {}).get("compare_count", 0))
+        total_count = int((existing or {}).get("total_smart_count", 0))
+        if feature == "vision_ocr":
+            ocr_count += 1
+        elif feature == "compare":
+            cmp_count += 1
+        total_count += 1
+
+        await self._request(
+            "POST",
+            "/rest/v1/weekly_usage",
+            params={"on_conflict": "subject_key,week_key"},
+            json_body={
+                "subject_key": subject_key,
+                "week_key": week_key,
+                "vision_ocr_count": ocr_count,
+                "compare_count": cmp_count,
+                "total_smart_count": total_count,
+                "updated_at": datetime.now(timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z"),
+            },
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return {
+            "vision_ocr_count": ocr_count,
+            "compare_count": cmp_count,
+            "total_smart_count": total_count,
+        }
+
+    async def record_revenuecat_webhook_event(
+        self,
+        *,
+        event_id: str,
+        event_type: str,
+        app_user_id: str,
+    ) -> bool:
+        """Olay yeni ise True, daha önce işlenmişse False döner."""
+        existing_resp = await self._request(
+            "GET",
+            "/rest/v1/revenuecat_webhook_events",
+            params={
+                "select": "event_id",
+                "event_id": f"eq.{event_id}",
+                "limit": "1",
+            },
+        )
+        existing_rows = existing_resp.json()
+        if isinstance(existing_rows, list) and existing_rows:
+            return False
+
+        await self._request(
+            "POST",
+            "/rest/v1/revenuecat_webhook_events",
+            params={"on_conflict": "event_id"},
+            json_body={
+                "event_id": event_id,
+                "event_type": event_type,
+                "app_user_id": app_user_id,
+                "received_at": datetime.now(timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z"),
+            },
+            prefer="resolution=ignore-duplicates,return=minimal",
+        )
+        return True
+
+    async def delete_user_entitlement_and_usage(self, user_id: str) -> bool:
+        """Hesap silmede kullanıcının tüm abonelik ve haftalık kota satırlarını siler."""
+        cleaned = user_id.strip().lower()
+        if not _SAFE_UUID_RE.fullmatch(cleaned):
+            return False
+        await self._request(
+            "DELETE",
+            "/rest/v1/weekly_usage",
+            params={"subject_key": f"eq.user:{cleaned}"},
+            prefer="return=minimal",
+        )
+        await self._request(
+            "DELETE",
+            "/rest/v1/user_entitlements",
+            params={"user_id": f"eq.{cleaned}"},
+            prefer="return=minimal",
+        )
+        return True
+
 
 def _float_or_none(value: Any) -> float | None:
     if value is None:

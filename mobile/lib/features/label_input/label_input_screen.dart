@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,8 @@ import '../../repositories/ocr_repository.dart';
 import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
+import '../subscription/entitlement_view_model.dart';
+import '../subscription/paywall_screen.dart';
 
 /// `LabelInputScreen` açılırken barkod ve ürün adını taşıyan rota parametresi.
 class LabelInputArgs {
@@ -199,6 +202,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
         mode: 'full_label',
       );
       if (!mounted) return;
+      unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
 
       if (!vision.hasIngredients && !vision.hasNutrition) {
         setState(() {
@@ -233,8 +237,37 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
         _photoErrorMessage = null;
       });
       return;
-    } on ApiException {
+    } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.isQuotaExceeded) {
+        unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
+        await showPaywallScreen(context, triggerReason: e.message);
+        if (!mounted) return;
+        // Kullanıcı Pro'ya geçmeden kapattıysa ücretsiz cihaz içi OCR yine devam edebilir
+        if (ocrService.isSupported) {
+          final fallback = await ocrService.recognizeBytes(
+            bytes,
+            source: source,
+          );
+          if (!mounted) return;
+          if (fallback.hasReadableText) {
+            setState(() {
+              _previewPhotoBytes = bytes;
+              _lastOcrResult = fallback;
+              _lastVisionResult = null;
+              _usedPhoto = true;
+              _showingFullRawText = false;
+              _ingredientsController.text = fallback.cleaned.suggestedText;
+              _photoErrorMessage =
+                  'Haftalık akıllı okuma kotanız dolduğu için ücretsiz cihaz içi '
+                  'okuma kullanıldı. Metni kontrol edip analiz edebilirsiniz.';
+            });
+            return;
+          }
+        }
+        setState(() => _photoErrorMessage = e.message);
+        return;
+      }
       // Akıllı servis erişilemezse cihaz içi çevrimdışı okumaya sessizce düş.
       if (ocrService.isSupported) {
         final fallback = await ocrService.recognizeBytes(

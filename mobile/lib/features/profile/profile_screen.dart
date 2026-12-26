@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/router.dart';
 import '../../core/widgets/empty_view.dart';
 import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
 import '../../models/user_restriction.dart';
 import '../../services/profile_photo_picker.dart';
 import '../history/history_view_model.dart';
+import '../subscription/entitlement_view_model.dart';
+import '../subscription/legal_document_screen.dart';
+import '../subscription/paywall_screen.dart';
 import 'profile_view_model.dart';
 
 /// Kullanıcının cihazında saklanan yerel profilini ve 4 gruptaki beslenme
@@ -111,7 +115,11 @@ class ProfileScreen extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          // 3. Gizlilik ve yerel veriyi sıfırlama
+          // 3. Abonelik, Apple ile Giriş ve Yasal Bilgiler (Faz 4)
+          const _AccountAndSubscriptionCard(),
+          const SizedBox(height: 12),
+
+          // 4. Gizlilik ve yerel veriyi sıfırlama
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -126,9 +134,9 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Profil adınız, avatarınız ve tüm beslenme kısıtlamalarınız '
-                    'yalnızca bu cihazda tutulur; bulutta kullanıcı hesabı '
-                    'açılmaz ve yapay zekâya kişisel bilginiz gönderilmez.',
+                    'Profil adınız, avatarınız, alerjileriniz ve tüm beslenme '
+                    'kısıtlamalarınız yalnızca bu cihazda tutulur; yapay zekâya '
+                    'veya sunucu veritabanına sağlık veriniz gönderilmez.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -142,7 +150,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       onPressed: () => _confirmResetProfile(context, vm),
                       icon: const Icon(Icons.restart_alt, size: 18),
-                      label: const Text('Profili Sıfırla ve Yeniden Kur'),
+                      label: const Text('Yerel Profili Sıfırla ve Yeniden Kur'),
                     ),
                   ),
                 ],
@@ -636,5 +644,235 @@ class _AddRestrictionSheetState extends State<_AddRestrictionSheet> {
         ),
       ),
     );
+  }
+}
+
+/// Faz 4: Abonelik, haftalık kota, Apple ile Giriş, Yasal Belgeler ve
+/// Apple App Store Review zorunluluğu "Hesabımı Kalıcı Sil" kartı.
+class _AccountAndSubscriptionCard extends StatelessWidget {
+  const _AccountAndSubscriptionCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final entVm = context.watch<EntitlementViewModel>();
+    final profileVm = context.read<ProfileViewModel>();
+    final theme = Theme.of(context);
+    final q = entVm.quota;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  entVm.isPro
+                      ? Icons.workspace_premium
+                      : Icons.auto_awesome_outlined,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    entVm.isPro ? 'FoodWise Pro Aktif' : 'Abonelik ve Hesap',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(entVm.shortBadgeLabel),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              entVm.isPro
+                  ? 'Sınırsız Akıllı Vision OCR ve 2 ürün karşılaştırma aktif.'
+                  : 'Ücretsiz planda haftalık ${q.weeklyLimit} akıllı işlem '
+                        'hakkınız bulunur (kalan: ${q.remainingThisWeek}). '
+                        'Barkod tarama ve cihaz içi analiz her zaman sınırsızdır.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (entVm.isSignedIn) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Oturum açık${entVm.authSession?.email != null ? ' · ${entVm.authSession!.email}' : ' (Apple Hesabı)'}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            if (entVm.errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                entVm.errorMessage!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ] else if (entVm.statusMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                entVm.statusMessage!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => showPaywallScreen(context),
+                icon: Icon(
+                  entVm.isPro
+                      ? Icons.workspace_premium_outlined
+                      : Icons.rocket_launch_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  entVm.isPro
+                      ? 'Abonelik ve Kota Detayları'
+                      : 'FoodWise Pro\'ya Geç',
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (!entVm.isSignedIn)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: entVm.isBusy ? null : entVm.signInWithApple,
+                  icon: const Icon(Icons.apple, size: 20),
+                  label: const Text('Apple ile Giriş Yap'),
+                ),
+              )
+            else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: entVm.isBusy ? null : entVm.restorePurchases,
+                      icon: const Icon(Icons.restore, size: 17),
+                      label: const Text('Geri Yükle'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: entVm.isBusy ? null : entVm.signOut,
+                      icon: const Icon(Icons.logout, size: 17),
+                      label: const Text('Çıkış Yap'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
+                  onPressed: entVm.isBusy
+                      ? null
+                      : () => _confirmDeleteAccount(
+                          context,
+                          entVm: entVm,
+                          profileVm: profileVm,
+                        ),
+                  icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                  label: const Text('Hesabımı Kalıcı Sil'),
+                ),
+              ),
+            ],
+            const Divider(height: 20),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.legalDocument,
+                    arguments: LegalDocumentArgs(
+                      type: LegalDocumentType.privacyPolicy,
+                      url: entVm.status.privacyUrl,
+                    ),
+                  ),
+                  child: const Text('Gizlilik Politikası'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.legalDocument,
+                    arguments: LegalDocumentArgs(
+                      type: LegalDocumentType.termsOfUse,
+                      url: entVm.status.termsUrl,
+                    ),
+                  ),
+                  child: const Text('Kullanım Koşulları (EULA)'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteAccount(
+    BuildContext context, {
+    required EntitlementViewModel entVm,
+    required ProfileViewModel profileVm,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Hesabınızı kalıcı olarak silin?'),
+        content: const Text(
+          'Bu işlem geri alınamaz:\n'
+          '• Supabase Auth oturum hesabınız kalıcı silinir.\n'
+          '• Sunucudaki abonelik/kota kayıtlarınız temizlenir.\n'
+          '• Bu cihazdaki profiliniz, kısıtlamalarınız ve geçmişiniz silinir.\n\n'
+          'Aktif bir App Store aboneliğiniz varsa iOS Ayarlar → Abonelikler '
+          'üzerinden ayrıca iptal etmeniz gerekir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Kalıcı Olarak Sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final deleted = await entVm.deleteAccount();
+    if (!context.mounted) return;
+    if (deleted) {
+      await context.read<HistoryViewModel>().clearAll();
+      await profileVm.resetProfile();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hesabınız ve tüm yerel verileriniz kalıcı olarak silindi.'),
+          ),
+        );
+      }
+    }
   }
 }

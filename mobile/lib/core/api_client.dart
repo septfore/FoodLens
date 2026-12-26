@@ -20,6 +20,7 @@ class ApiClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 30),
     this.getAuthToken,
+    this.getGuestId,
   }) : _baseUrl = _stripTrailingSlash(baseUrl),
        _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
@@ -29,6 +30,7 @@ class ApiClient {
   final bool _ownsClient;
   final Duration timeout;
   final Future<String?> Function()? getAuthToken;
+  final Future<String?> Function()? getGuestId;
 
   String get baseUrl => _baseUrl;
 
@@ -112,10 +114,14 @@ class ApiClient {
       if (hasJsonBody) 'Content-Type': 'application/json; charset=utf-8',
     };
 
-    // Aşama 4'te Supabase Auth eklendiğinde JWT burada otomatik eklenecek.
+    // Faz 4: Oturum açıldıysa Supabase Auth JWT, misafir ise cihaz kurulum kimliği
     final token = await getAuthToken?.call();
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
+    }
+    final guestId = await getGuestId?.call();
+    if (guestId != null && guestId.isNotEmpty) {
+      headers['X-Guest-Id'] = guestId;
     }
     return headers;
   }
@@ -240,6 +246,7 @@ class ApiClient {
     if (statusCode == 401 || statusCode == 403) {
       return ApiErrorType.unauthorized;
     }
+    if (statusCode == 402) return ApiErrorType.quotaExceeded;
     if (statusCode == 404) return ApiErrorType.notFound;
     if (statusCode == 400 || statusCode == 422) return ApiErrorType.validation;
     if (statusCode >= 500) return ApiErrorType.server;
@@ -248,6 +255,8 @@ class ApiClient {
 
   String _defaultMessageForType(ApiErrorType type) => switch (type) {
     ApiErrorType.unauthorized => 'Bu işlem için oturum açmanız gerekiyor.',
+    ApiErrorType.quotaExceeded =>
+      'Haftalık ücretsiz akıllı kullanım hakkınız doldu. FoodWise Pro ile sınırsız devam edebilirsiniz.',
     ApiErrorType.notFound => 'İstenen kayıt bulunamadı.',
     ApiErrorType.validation => 'Gönderilen bilgiler geçersiz.',
     ApiErrorType.server => 'Sunucu tarafında geçici bir hata oluştu.',

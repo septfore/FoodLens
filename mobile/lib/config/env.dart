@@ -10,6 +10,24 @@ class AppEnv {
   static const String _definedApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
   );
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
+  static const String revenueCatAppleApiKey = String.fromEnvironment(
+    'REVENUECAT_APPLE_API_KEY',
+  );
+  static const String privacyPolicyUrl = String.fromEnvironment(
+    'PRIVACY_POLICY_URL',
+    defaultValue: 'https://septfore.github.io/FoodLens/legal/privacy.html',
+  );
+  static const String termsOfUseUrl = String.fromEnvironment(
+    'TERMS_OF_USE_URL',
+    defaultValue: 'https://septfore.github.io/FoodLens/legal/terms.html',
+  );
+
+  static bool get isSupabaseAuthConfigured =>
+      supabaseUrl.trim().isNotEmpty && supabasePublishableKey.trim().isNotEmpty;
 
   /// Çalışılan platforma göre uygun backend adresini seçer:
   /// - `--dart-define=API_BASE_URL=https://...run.app` verildiyse her zaman o adres kullanılır.

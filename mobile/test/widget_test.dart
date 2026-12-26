@@ -19,9 +19,11 @@ import 'package:foodwise/models/analysis_result.dart';
 import 'package:foodwise/models/enums.dart';
 import 'package:foodwise/models/local_profile.dart';
 import 'package:foodwise/repositories/analysis_repository.dart';
+import 'package:foodwise/repositories/entitlement_repository.dart';
 import 'package:foodwise/repositories/health_repository.dart';
 import 'package:foodwise/repositories/ocr_repository.dart';
 import 'package:foodwise/repositories/product_repository.dart';
+import 'package:foodwise/services/auth_session_service.dart';
 import 'package:foodwise/services/local_history_storage.dart';
 import 'package:foodwise/services/local_profile_storage.dart';
 import 'package:foodwise/services/ocr_service.dart';
@@ -310,6 +312,40 @@ OcrRepository _mockVisionOcrRepository() {
   );
 }
 
+EntitlementRepository _mockEntitlementRepository() {
+  final mockClient = MockClient((_) async {
+    return _jsonBytes({
+      'plan': 'free',
+      'is_pro': false,
+      'is_authenticated': false,
+      'user_id': null,
+      'subscription_status': 'none',
+      'product_id': null,
+      'store': null,
+      'will_renew': false,
+      'expires_at_utc': null,
+      'quota': {
+        'week_key': '2026-W52',
+        'enforcement_enabled': true,
+        'is_unlimited': false,
+        'weekly_limit': 3,
+        'used_this_week': 0,
+        'remaining_this_week': 3,
+        'vision_ocr_used': 0,
+        'compare_used': 0,
+        'resets_at_utc': '2026-12-28T00:00:00Z',
+      },
+      'privacy_url': 'https://septfore.github.io/FoodLens/legal/privacy.html',
+      'terms_url': 'https://septfore.github.io/FoodLens/legal/terms.html',
+      'privacy_note_tr':
+          'Alerjileriniz yalnızca cihazınızda saklanır.',
+    }, 200);
+  });
+  return EntitlementRepository(
+    ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
+  );
+}
+
 Widget _buildTestApp({
   bool onboardingCompleted = true,
   LocalHistoryStorage? historyStorage,
@@ -318,6 +354,8 @@ Widget _buildTestApp({
   ProductRepository? productRepository,
   AnalysisRepository? analysisRepository,
   OcrRepository? ocrRepository,
+  EntitlementRepository? entitlementRepository,
+  AuthSessionService? authSessionService,
   OcrService? ocrService,
 }) {
   return FoodWiseApp(
@@ -330,6 +368,12 @@ Widget _buildTestApp({
     productRepository: productRepository ?? _mockProductRepository(),
     analysisRepository: analysisRepository ?? _mockAnalysisRepository(),
     ocrRepository: ocrRepository ?? _unavailableOcrRepository(),
+    entitlementRepository: entitlementRepository ?? _mockEntitlementRepository(),
+    authSessionService:
+        authSessionService ??
+        AuthSessionService(
+          storage: InMemoryAuthSessionStorage(initialGuestId: 'test_guest_001'),
+        ),
     ocrService: ocrService ?? _FakeOcrService(),
   );
 }

@@ -9,6 +9,8 @@ import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
+import '../subscription/entitlement_view_model.dart';
+import '../subscription/paywall_screen.dart';
 import 'backend_status_view_model.dart';
 
 /// Uygulamanın ana ekranı.
@@ -33,6 +35,7 @@ class HomeScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final profileVm = context.watch<ProfileViewModel>();
     final historyVm = context.watch<HistoryViewModel>();
+    final entitlementVm = context.watch<EntitlementViewModel>();
 
     return Scaffold(
       appBar: AppBar(
@@ -40,9 +43,17 @@ class HomeScreen extends StatelessWidget {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: Chip(
+            child: ActionChip(
               visualDensity: VisualDensity.compact,
-              label: const Text('v1.0'),
+              avatar: Icon(
+                entitlementVm.isPro
+                    ? Icons.workspace_premium
+                    : Icons.bolt_outlined,
+                size: 16,
+                color: theme.colorScheme.primary,
+              ),
+              label: Text(entitlementVm.shortBadgeLabel),
+              onPressed: () => showPaywallScreen(context),
             ),
           ),
         ],

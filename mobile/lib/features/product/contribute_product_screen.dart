@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,8 @@ import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 import '../scan/barcode_camera_view.dart';
+import '../subscription/entitlement_view_model.dart';
+import '../subscription/paywall_screen.dart';
 
 /// `ContributeProductScreen` açılırken bilinen ürün alanlarını ön-doldurur.
 class ContributeProductArgs {
@@ -319,6 +322,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
         mode: 'full_label',
       );
       if (!mounted) return;
+      unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
 
       var filledFields = 0;
       setState(() {
@@ -387,8 +391,13 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
           ),
         ),
       );
-    } on ApiException {
+    } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.isQuotaExceeded) {
+        unawaited(context.read<EntitlementViewModel>().refresh(silent: true));
+        await showPaywallScreen(context, triggerReason: e.message);
+        if (!mounted) return;
+      }
       if (ocrService.isSupported) {
         final fallback = await ocrService.recognizeBytes(
           bytes,
