@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/theme.dart';
 import '../../core/api_exception.dart';
 import '../../core/widgets/data_quality_badge.dart';
 import '../../core/widgets/disclaimer_card.dart';
@@ -425,14 +426,44 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
         children: [
-          Text(
-            'Sabit bir kategoriye bağlı kalmadan elindeki herhangi iki ürünü '
-            '(barkod, etiket fotoğrafı veya geçmiş) profilindeki '
-            '$restrictionCount kısıtlamayla yan yana kıyasla.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.accentFor(context).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppTheme.accentFor(context).withValues(alpha: 0.28),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.compare_arrows_rounded,
+                    color: AppTheme.accentFor(context),
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Sabit bir kategoriye bağlı kalmadan elindeki herhangi iki ürünü '
+                    '(barkod, etiket fotoğrafı veya geçmiş) profilindeki '
+                    '$restrictionCount kısıtlamayla yan yana kıyasla.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -908,18 +939,41 @@ class _SlotCard extends StatelessWidget {
         selected != null &&
         (selected!.barcode == null || selected!.barcode!.isEmpty);
 
+    final isSlotA = slotTitle.trim().endsWith('A');
+    final badgeFg = isSlotA
+        ? AppTheme.accentFor(context)
+        : AppTheme.warningFor(context);
+    final badgeBg = badgeFg.withValues(alpha: 0.16);
+
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    isSlotA ? 'A' : 'B',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: badgeFg,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text(
                   slotTitle,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const Spacer(),

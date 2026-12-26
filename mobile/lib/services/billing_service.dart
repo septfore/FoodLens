@@ -135,7 +135,7 @@ class RevenueCatChannelBillingService implements BillingService {
         cancelled: cancelled,
         productId: plan.productId,
         messageTr: purchased
-            ? 'Satın alma onaylandı; FoodWise Pro etkinleştiriliyor...'
+            ? 'Satın alma onaylandı; FoodLens Pro etkinleştiriliyor...'
             : (cancelled
                   ? 'Satın alma işlemi iptal edildi.'
                   : ((result?['message'] as String?) ??

@@ -1,0 +1,94 @@
+# FoodWise — Codemagic iOS CI/CD Yapılandırması (Faz 5)
+# Mac bilgisayar olmadan GitHub üzerinden otomatik iOS derleme ve TestFlight dağıtımı.
+#
+# Gerekli Codemagic ayarları (docs/faz5_ios_ve_codemagic_rehberi.md):
+# 1. Teams → Integrations → App Store Connect: `FoodWiseAppStoreConnect` adıyla API anahtarı ekleyin.
+# 2. Environment variables → `foodwise_prod` grubu içine şu değişkenleri tanımlayın:
+#    - APP_STORE_APPLE_ID (App Store Connect'teki sayısal Apple ID)
+#    - API_BASE_URL (Canlı Render HTTPS backend adresiniz)
+#    - SUPABASE_URL (https://<PROJE_REF>.supabase.co)
+#    - SUPABASE_PUBLISHABLE_KEY (sb_publishable_...)
+#    - REVENUECAT_APPLE_API_KEY (appl_... — isteğe bağlı)
+
+workflows:
+  # 1. Apple Developer hesabı olmadan bile iOS derlenebilirliğini doğrulayan iş akışı
+  ios-unsigned-check:
+    name: FoodWise iOS Unsigned Build Check
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Flutter paketlerini yükle ve testleri çalıştır
+        script: |
+          cd mobile
+          flutter pub get
+          dart analyze
+          flutter test
+      - name: CocoaPods bağımlılıklarını kur
+        script: |
+          cd mobile/ios
+          pod install --repo-update
+      - name: İmzasız iOS release derlemesi (derlenebilirlik testi)
+        script: |
+          cd mobile
+          flutter build ios --release --no-codesign
+
+  # 2. Gerçek iPhone TestFlight yayını için imzalı IPA iş akışı
+  ios-testflight-release:
+    name: FoodWise iOS TestFlight Release
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: FoodWiseAppStoreConnect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.foodwise.foodwise
+      groups:
+        - foodwise_prod
+      vars:
+        BUNDLE_ID: "com.foodwise.foodwise"
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Flutter bağımlılıkları, statik analiz ve testler
+        script: |
+          cd mobile
+          flutter pub get
+          dart analyze
+          flutter test
+      - name: CocoaPods kurulumu
+        script: |
+          cd mobile/ios
+          pod install --repo-update
+      - name: Xcode imzalama profillerini uygula
+        script: |
+          cd mobile
+          xcode-project use-profiles
+      - name: İmzalı iOS IPA derle (otomatik TestFlight sürüm numarası)
+        script: |
+          cd mobile
+          LATEST_BUILD_NUMBER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          NEXT_BUILD_NUMBER=$((LATEST_BUILD_NUMBER + 1))
+          echo "Derlenecek TestFlight build numarası: $NEXT_BUILD_NUMBER"
+          flutter build ipa --release \
+            --build-name=1.0.0 \
+            --build-number="$NEXT_BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=REVENUECAT_APPLE_API_KEY="${REVENUECAT_APPLE_API_KEY:-}"
+    artifacts:
+      - mobile/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - mobile/flutter_drive.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        expire_build_submitted_for_review: true

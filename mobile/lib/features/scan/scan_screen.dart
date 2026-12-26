@@ -82,7 +82,7 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
     return Scaffold(
       appBar: AppBar(title: const Text('Barkod Tara')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         children: [
           // 1. Canlı kamera tarama alanı (isteğe bağlı açılır/kapanır)
           if (_isCameraOpen && !isLoading)
@@ -93,40 +93,51 @@ class _ScanScreenBodyState extends State<_ScanScreenBody> {
           else
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    Icon(
-                      Icons.qr_code_scanner,
-                      size: 48,
-                      color: theme.colorScheme.primary,
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Icon(
+                        Icons.qr_code_scanner_rounded,
+                        size: 34,
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     Text(
                       'Kamera ile Barkod Tara',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
-                      'Ürün ambalajındaki EAN/UPC barkodunu cihaz kamerasıyla '
-                      'okutabilirsiniz.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      'Ürün ambalajındaki EAN/UPC barkodunu mint çerçeve '
+                      'içinde cihaz kamerasıyla okutabilirsiniz.',
+                      style: theme.textTheme.bodySmall,
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: isLoading
-                          ? null
-                          : () {
-                              vm.reset();
-                              setState(() => _isCameraOpen = true);
-                            },
-                      icon: const Icon(Icons.videocam_outlined),
-                      label: const Text('Kamerayı Aç ve Barkod Tara'),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                vm.reset();
+                                setState(() => _isCameraOpen = true);
+                              },
+                        icon: const Icon(Icons.videocam_outlined),
+                        label: const Text('Kamerayı Aç ve Barkod Tara'),
+                      ),
                     ),
                   ],
                 ),

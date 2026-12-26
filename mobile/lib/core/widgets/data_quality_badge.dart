@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../config/theme.dart';
 import '../../models/enums.dart';
 
 /// Ürün verisinin yeterlilik düzeyini (yeterli / kısmi / yetersiz) gösterir.
@@ -15,29 +16,27 @@ class DataQualityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     final (icon, color) = switch (level) {
       DataQualityLevel.sufficient => (
         Icons.verified_outlined,
-        colorScheme.primary,
+        AppTheme.accentFor(context),
       ),
       DataQualityLevel.partial => (
         Icons.info_outline,
-        const Color(0xFF9A4D00),
+        AppTheme.warningFor(context),
       ),
       DataQualityLevel.insufficient => (
-        Icons.warning_outlined,
-        colorScheme.error,
+        Icons.warning_amber_rounded,
+        AppTheme.dangerFor(context),
       ),
     };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.30)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

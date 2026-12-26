@@ -258,7 +258,7 @@ class SubscriptionPlanOption {
   static const List<SubscriptionPlanOption> defaultPlans = [
     SubscriptionPlanOption(
       productId: 'foodwise_pro_yearly',
-      titleTr: 'Yıllık FoodWise Pro',
+      titleTr: 'Yıllık FoodLens Pro',
       priceLabel: '₺599,99 / yıl',
       periodLabelTr: 'Yıllık otomatik yenilenen abonelik (~₺50,00 / ay)',
       renewalDetailTr:
@@ -267,7 +267,7 @@ class SubscriptionPlanOption {
     ),
     SubscriptionPlanOption(
       productId: 'foodwise_pro_monthly',
-      titleTr: 'Aylık FoodWise Pro',
+      titleTr: 'Aylık FoodLens Pro',
       priceLabel: '₺79,99 / ay',
       periodLabelTr: 'Aylık otomatik yenilenen abonelik',
       renewalDetailTr:

@@ -11,9 +11,9 @@ import 'package:foodwise/app.dart';
 import 'package:foodwise/core/api_client.dart';
 import 'package:foodwise/core/widgets/empty_view.dart';
 import 'package:foodwise/core/widgets/error_view.dart';
-import 'package:foodwise/core/widgets/loading_view.dart';
 import 'package:foodwise/data/mock_data.dart';
 import 'package:foodwise/features/history/history_view_model.dart';
+import 'package:foodwise/features/home/backend_status_view_model.dart';
 import 'package:foodwise/features/profile/profile_view_model.dart';
 import 'package:foodwise/models/analysis_result.dart';
 import 'package:foodwise/models/enums.dart';
@@ -346,6 +346,13 @@ EntitlementRepository _mockEntitlementRepository() {
   );
 }
 
+Finder _verticalScrollable({bool last = false}) {
+  final finder = find.byWidgetPredicate(
+    (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+  );
+  return last ? finder.last : finder.first;
+}
+
 Widget _buildTestApp({
   bool onboardingCompleted = true,
   LocalHistoryStorage? historyStorage,
@@ -455,21 +462,35 @@ void main() {
     );
   });
 
-  group('FoodWise Aşama 1-4 arayüz, bağlantı ve navigasyon testleri', () {
-    testWidgets('Backend bağlıyken Ana Sayfa bağlantı durumunu gösterir', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_buildTestApp());
-      await tester.pumpAndSettle();
-
-      expect(find.text('Backend bağlı'), findsOneWidget);
-      expect(find.text('foodwise-api · v0.1.0'), findsOneWidget);
-      expect(find.text('Merhaba, Eylül'), findsOneWidget);
-    });
-
+  group('FoodLens Midnight Health arayüz, tema ve navigasyon testleri', () {
     testWidgets(
-      'Backend kapalıyken anlamlı hata gösterir ve Tekrar Dene ile bağlanır',
+      'Ana Sayfa sade FoodLens başlığını gösterir; backend, son analiz ve örnek kartları içermez',
       (tester) async {
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpAndSettle();
+
+        expect(find.text('FoodLens'), findsOneWidget);
+        expect(find.text('Merhaba, Eylül'), findsOneWidget);
+        expect(find.text('Barkod Tara'), findsOneWidget);
+        expect(find.text('Backend bağlı'), findsNothing);
+        expect(find.text('Son Analizleriniz'), findsNothing);
+        expect(find.text('Örnek Analiz Sonuçları (4 Durum)'), findsNothing);
+
+        final disclaimerFinder = find.textContaining(
+          'Bu değerlendirme ürün etiketi verisine dayanır',
+        );
+        await tester.scrollUntilVisible(
+          disclaimerFinder,
+          200,
+          scrollable: _verticalScrollable(),
+        );
+        expect(disclaimerFinder, findsOneWidget);
+      },
+    );
+
+    test(
+      'BackendStatusViewModel bağlantı hatasını yakalar ve yeniden denemede bağlanır',
+      () async {
         var failFirst = true;
         final mockClient = MockClient((_) async {
           if (failFirst) {
@@ -488,51 +509,67 @@ void main() {
         final repo = HealthRepository(
           ApiClient(baseUrl: 'http://10.0.2.2:8000', httpClient: mockClient),
         );
+        final vm = BackendStatusViewModel(repo);
+        await vm.checkConnection();
+        expect(vm.state, BackendConnectionState.error);
 
-        await tester.pumpWidget(_buildTestApp(healthRepository: repo));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Backend bağlantısı yok'), findsOneWidget);
-        await tester.tap(find.text('Tekrar Dene'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Backend bağlı'), findsOneWidget);
+        await vm.checkConnection();
+        expect(vm.state, BackendConnectionState.connected);
+        expect(vm.health?.service, 'foodwise-api');
       },
     );
 
-    testWidgets('Ana sekmeler arası geçiş ve 4 kısıtlama grubu çalışır', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_buildTestApp());
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Ana sekmeler (Ana Sayfa, Geçmiş, Profil, Ayarlar) ve tema geçişi çalışır',
+      (tester) async {
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Geçmiş'));
-      await tester.pumpAndSettle();
-      expect(find.text('Analiz Geçmişi'), findsOneWidget);
+        await tester.tap(find.text('Geçmiş'));
+        await tester.pumpAndSettle();
+        expect(find.text('Analiz Geçmişi'), findsOneWidget);
 
-      await tester.tap(find.text('Profil'));
-      await tester.pumpAndSettle();
-      expect(find.text('Beslenme Profilim'), findsOneWidget);
-      expect(find.text('Yalnızca bu cihazda saklanır'), findsOneWidget);
-      expect(find.text('Alerji'), findsOneWidget);
+        await tester.tap(find.text('Profil'));
+        await tester.pumpAndSettle();
+        expect(find.text('Beslenme Profilim'), findsOneWidget);
+        expect(find.text('Yalnızca bu cihazda saklanır'), findsOneWidget);
+        expect(find.text('Alerji'), findsOneWidget);
 
-      await tester.scrollUntilVisible(
-        find.text('Kişisel Tercih'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      expect(find.text('Kişisel Tercih'), findsOneWidget);
-    });
+        await tester.scrollUntilVisible(
+          find.text('Kişisel Tercih'),
+          200,
+          scrollable: _verticalScrollable(last: true),
+        );
+        expect(find.text('Kişisel Tercih'), findsOneWidget);
+
+        await tester.tap(find.text('Ayarlar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tema Tercihi'), findsOneWidget);
+        expect(find.text('Midnight'), findsOneWidget);
+        await tester.tap(find.text('Aydınlık'));
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets(
       'Çelişki bulunmayan üründe "Güvenli" denmez ve çapraz bulaşma notu görünür',
       (tester) async {
-        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpWidget(
+          _buildTestApp(
+            historyStorage: InMemoryHistoryStorage(
+              initial: MockData.initialAnalyses(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Geçmiş'));
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
           find.text('Sade Pirinç Patlağı'),
           200,
+          scrollable: _verticalScrollable(last: true),
         );
         await tester.tap(find.text('Sade Pirinç Patlağı'));
         await tester.pumpAndSettle();
@@ -542,22 +579,38 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Güvenli'), findsNothing);
-        expect(
-          find.textContaining(
-            'Etiket üzerinde çapraz bulaşma bilgisi bulunamadı',
-          ),
-          findsOneWidget,
+        final traceNotice = find.textContaining(
+          'Etiket üzerinde çapraz bulaşma bilgisi bulunamadı',
         );
+        await tester.scrollUntilVisible(
+          traceNotice,
+          200,
+          scrollable: _verticalScrollable(last: true),
+        );
+        expect(traceNotice, findsOneWidget);
       },
     );
 
     testWidgets(
       'Çelişki içeren üründe kaynak ve veri yeterliliği rozetleri görünür',
       (tester) async {
-        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpWidget(
+          _buildTestApp(
+            historyStorage: InMemoryHistoryStorage(
+              initial: MockData.initialAnalyses(),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(find.text('Kakaolu Bisküvi'), 200);
+        await tester.tap(find.text('Geçmiş'));
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.text('Kakaolu Bisküvi'),
+          200,
+          scrollable: _verticalScrollable(last: true),
+        );
         await tester.tap(find.text('Kakaolu Bisküvi'));
         await tester.pumpAndSettle();
 
@@ -577,10 +630,23 @@ void main() {
     testWidgets(
       'Belirsiz üründe tanınmayan içerikler açıkça gösterilir',
       (tester) async {
-        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpWidget(
+          _buildTestApp(
+            historyStorage: InMemoryHistoryStorage(
+              initial: MockData.initialAnalyses(),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(find.text('Yulaflı Meyve Barı'), 200);
+        await tester.tap(find.text('Geçmiş'));
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.text('Yulaflı Meyve Barı'),
+          200,
+          scrollable: _verticalScrollable(last: true),
+        );
         await tester.tap(find.text('Yulaflı Meyve Barı'));
         await tester.pumpAndSettle();
 
@@ -588,7 +654,7 @@ void main() {
         await tester.scrollUntilVisible(
           find.text('Tanınmayan veya Belirsiz İçerikler'),
           200,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: _verticalScrollable(last: true),
         );
         expect(
           find.text('Tanınmayan veya Belirsiz İçerikler'),
@@ -606,6 +672,7 @@ void main() {
         await tester.scrollUntilVisible(
           find.text('İçerik Listesini Manuel Gir'),
           200,
+          scrollable: _verticalScrollable(),
         );
         final manualCard = find.text('İçerik Listesini Manuel Gir');
         await tester.ensureVisible(manualCard);
@@ -620,15 +687,30 @@ void main() {
         await tester.scrollUntilVisible(
           buttonFinder,
           200,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: _verticalScrollable(),
         );
         expect(tester.widget<FilledButton>(buttonFinder).onPressed, isNull);
 
+        final ingredientsField = find.widgetWithText(
+          TextField,
+          'İçindekiler metni',
+        );
+        await tester.scrollUntilVisible(
+          ingredientsField,
+          -200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.enterText(
-          find.widgetWithText(TextField, 'İçindekiler metni'),
+          ingredientsField,
           'Pirinç unu, fındık (%13), tuz',
         );
         await tester.pump();
+
+        await tester.scrollUntilVisible(
+          buttonFinder,
+          200,
+          scrollable: _verticalScrollable(),
+        );
         expect(tester.widget<FilledButton>(buttonFinder).onPressed, isNotNull);
 
         // Tek butonla metni onaylayıp canlı analizi çalıştır
@@ -651,13 +733,22 @@ void main() {
         await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
+        await tester.scrollUntilVisible(
+          find.text('Barkod Tara'),
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.tap(find.text('Barkod Tara'));
         await tester.pumpAndSettle();
 
         expect(find.text('Kamerayı Aç ve Barkod Tara'), findsOneWidget);
 
         final nutellaChip = find.text('3017620422003 (Nutella · 100g)');
+        await tester.scrollUntilVisible(
+          nutellaChip,
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.ensureVisible(nutellaChip);
         await tester.pumpAndSettle();
         await tester.tap(nutellaChip);
@@ -672,6 +763,11 @@ void main() {
 
         // Ürün detayından doğrudan profil analizini çalıştır
         final analyzeBtn = find.text('Profilime Göre Analiz Et (4 kısıtlama)');
+        await tester.scrollUntilVisible(
+          analyzeBtn,
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.ensureVisible(analyzeBtn);
         await tester.pumpAndSettle();
         await tester.tap(analyzeBtn);
@@ -691,18 +787,39 @@ void main() {
         await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
+        await tester.scrollUntilVisible(
+          find.text('Barkod Tara'),
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.tap(find.text('Barkod Tara'));
         await tester.pumpAndSettle();
 
         final notFoundChip = find.text('8699999999999 (Bulunamayan)');
+        await tester.scrollUntilVisible(
+          notFoundChip,
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.ensureVisible(notFoundChip);
         await tester.pumpAndSettle();
         await tester.tap(notFoundChip);
         await tester.pumpAndSettle();
 
-        expect(find.text('Ürün bulunamadı (8699999999999)'), findsOneWidget);
+        final notFoundTitle = find.text('Ürün bulunamadı (8699999999999)');
+        await tester.scrollUntilVisible(
+          notFoundTitle,
+          -200,
+          scrollable: _verticalScrollable(),
+        );
+        expect(notFoundTitle, findsOneWidget);
+
         final enterLabelBtn = find.text('Bu Barkodla Etiket Gir');
+        await tester.scrollUntilVisible(
+          enterLabelBtn,
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.ensureVisible(enterLabelBtn);
         await tester.pumpAndSettle();
         await tester.tap(enterLabelBtn);
@@ -718,12 +835,31 @@ void main() {
         await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(find.text('Barkod Tara'), 200);
+        await tester.scrollUntilVisible(
+          find.text('Barkod Tara'),
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.tap(find.text('Barkod Tara'));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byType(TextField).first, '8690000000009');
-        await tester.tap(find.text('Open Food Facts\'te Sorgula'));
+        final barcodeField = find.byType(TextField).first;
+        await tester.scrollUntilVisible(
+          barcodeField,
+          200,
+          scrollable: _verticalScrollable(),
+        );
+        await tester.enterText(barcodeField, '8690000000009');
+
+        final searchBtn = find.text('Open Food Facts\'te Sorgula');
+        await tester.scrollUntilVisible(
+          searchBtn,
+          200,
+          scrollable: _verticalScrollable(),
+        );
+        await tester.ensureVisible(searchBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(searchBtn);
         await tester.pumpAndSettle();
 
         expect(find.text('İçeriksiz Test Ürünü'), findsOneWidget);
@@ -737,39 +873,26 @@ void main() {
       },
     );
 
-    testWidgets('Geçmiş ekranı yükleniyor, hata ve boş durumlarını gösterir', (
+    testWidgets('Geçmiş ekranı hata, yeniden deneme ve boş durumlarını gösterir', (
       tester,
     ) async {
-      await tester.pumpWidget(_buildTestApp());
+      final storage = InMemoryHistoryStorage(shouldFailOnLoad: true);
+      await tester.pumpWidget(_buildTestApp(historyStorage: storage));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Geçmiş'));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Yükleniyor durumu'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.byType(LoadingView), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Hata durumu'));
-      await tester.pumpAndSettle();
       expect(find.byType(ErrorView), findsOneWidget);
 
+      storage.shouldFailOnLoad = false;
       await tester.tap(find.text('Tekrar Dene'));
       await tester.pumpAndSettle();
       expect(find.byType(ErrorView), findsNothing);
-      expect(find.text('Kakaolu Bisküvi'), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Boş liste durumu'));
-      await tester.pumpAndSettle();
       expect(find.byType(EmptyView), findsOneWidget);
+
+      await tester.tap(find.text('Örnek Verilerle Dene'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kakaolu Bisküvi'), findsOneWidget);
     });
   });
 
@@ -897,7 +1020,17 @@ void main() {
 
         expect(fakeOcr.lastSource, OcrSource.camera);
         expect(find.text('İçindekiler ve besin tablosu okundu'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Kırp ve Yeniden Oku'),
+          200,
+          scrollable: _verticalScrollable(),
+        );
         expect(find.text('Kırp ve Yeniden Oku'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.textContaining('Enerji 486 kcal'),
+          -200,
+          scrollable: _verticalScrollable(),
+        );
         expect(find.textContaining('Enerji 486 kcal'), findsOneWidget);
 
         final analyzeBtn = find.widgetWithText(
@@ -907,7 +1040,7 @@ void main() {
         await tester.scrollUntilVisible(
           analyzeBtn,
           200,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: _verticalScrollable(),
         );
         await tester.ensureVisible(analyzeBtn);
         await tester.pumpAndSettle();
@@ -993,6 +1126,11 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Karşılaştırmak için büyüt'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Kırp ve Yeniden Oku'),
+          200,
+          scrollable: _verticalScrollable(),
+        );
         expect(find.text('Kırp ve Yeniden Oku'), findsOneWidget);
 
         final analyzeBtn = find.widgetWithText(
@@ -1002,7 +1140,7 @@ void main() {
         await tester.scrollUntilVisible(
           analyzeBtn,
           200,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: _verticalScrollable(),
         );
         expect(tester.widget<FilledButton>(analyzeBtn).onPressed, isNotNull);
 
@@ -1180,19 +1318,34 @@ void main() {
       await tester.pumpAndSettle();
 
       // İlk sayfada 2 kayıt görünür, 2 kayıt daha butonu vardır
-      expect(find.text('Daha Fazla Göster (2 kayıt daha)'), findsOneWidget);
+      final loadMoreBtn = find.text('Daha Fazla Göster (2 kayıt daha)');
       await tester.scrollUntilVisible(
-        find.text('Daha Fazla Göster (2 kayıt daha)'),
+        loadMoreBtn,
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: _verticalScrollable(last: true),
       );
-      await tester.tap(find.text('Daha Fazla Göster (2 kayıt daha)'));
+      expect(loadMoreBtn, findsOneWidget);
+      await tester.ensureVisible(loadMoreBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(loadMoreBtn);
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Sade Pirinç Patlağı'),
+        200,
+        scrollable: _verticalScrollable(last: true),
+      );
       expect(find.text('Sade Pirinç Patlağı'), findsOneWidget);
 
-      // İlk kaydı sil ve Geri Al ile geri getir
+      // En üste dön ve ilk kaydı sil + Geri Al ile geri getir
+      await tester.scrollUntilVisible(
+        find.text('Kakaolu Bisküvi'),
+        -200,
+        scrollable: _verticalScrollable(last: true),
+      );
       final deleteBtn = find.byTooltip('Geçmişten sil').first;
+      await tester.ensureVisible(deleteBtn);
+      await tester.pumpAndSettle();
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
 
@@ -1224,6 +1377,12 @@ void main() {
             productRepository: _mockProductRepository(),
             analysisRepository: _mockAnalysisRepository(),
             ocrRepository: _unavailableOcrRepository(),
+            entitlementRepository: _mockEntitlementRepository(),
+            authSessionService: AuthSessionService(
+              storage: InMemoryAuthSessionStorage(
+                initialGuestId: 'test_guest_reset',
+              ),
+            ),
             ocrService: _FakeOcrService(),
           ),
         );
@@ -1232,12 +1391,14 @@ void main() {
         await tester.tap(find.text('Profil'));
         await tester.pumpAndSettle();
 
-        final resetBtn = find.text('Profili Sıfırla ve Yeniden Kur');
+        final resetBtn = find.text('Yerel Profili Sıfırla ve Yeniden Kur');
         await tester.scrollUntilVisible(
           resetBtn,
           200,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: _verticalScrollable(last: true),
         );
+        await tester.ensureVisible(resetBtn);
+        await tester.pumpAndSettle();
         await tester.tap(resetBtn);
         await tester.pumpAndSettle();
 
@@ -1258,7 +1419,11 @@ void main() {
         await tester.pumpAndSettle();
 
         final contribCard = find.text('Eksik Ürün / Besin Verisi Ekle');
-        await tester.scrollUntilVisible(contribCard, 200);
+        await tester.scrollUntilVisible(
+          contribCard,
+          200,
+          scrollable: _verticalScrollable(),
+        );
         await tester.ensureVisible(contribCard);
         await tester.pumpAndSettle();
         await tester.tap(contribCard);
@@ -1270,12 +1435,20 @@ void main() {
         await tester.scrollUntilVisible(
           saveBtn,
           200,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: _verticalScrollable(),
         );
+        await tester.ensureVisible(saveBtn);
+        await tester.pumpAndSettle();
         await tester.tap(saveBtn);
         await tester.pumpAndSettle();
 
-        expect(find.text('8 ile 14 hane arasında rakam girin.'), findsOneWidget);
+        final barcodeErr = find.text('8 ile 14 hane arasında rakam girin.');
+        await tester.scrollUntilVisible(
+          barcodeErr,
+          -200,
+          scrollable: _verticalScrollable(),
+        );
+        expect(barcodeErr, findsOneWidget);
       },
     );
   });

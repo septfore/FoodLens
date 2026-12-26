@@ -535,9 +535,11 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -886,7 +888,8 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
                   : () => _submit(analyzeAfterSave: false),
               child: const Text('Yalnızca İncelemeye Gönder'),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

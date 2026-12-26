@@ -108,7 +108,7 @@ class LegalDocumentScreen extends StatelessWidget {
   static const List<(String, String)> _privacySections = [
     (
       '1. Kişisel Sağlık Verileri Yalnızca Cihazınızda Kalır',
-      'FoodWise gizlilik öncelikli hibrit mimari kullanır. Alerjileriniz, '
+      'FoodLens gizlilik öncelikli hibrit mimari kullanır. Alerjileriniz, '
           'çölyak/intolerans seçimleriniz, beslenme tercihleriniz, profil adınız, '
           'profil fotoğrafınız ve analiz geçmişiniz yalnızca kendi cihazınızda '
           'saklanır; hiçbir zaman sunucu veritabanında depolanmaz.',
@@ -138,7 +138,7 @@ class LegalDocumentScreen extends StatelessWidget {
   static const List<(String, String)> _termsSections = [
     (
       '1. Bilgilendirme Amaçlı Kullanım ve Tıbbi Feragatname',
-      'FoodWise yalnızca ambalaj etiketindeki içerik ve besin bilgilerini '
+      'FoodLens yalnızca ambalaj etiketindeki içerik ve besin bilgilerini '
           'kolayca okumanıza yardımcı olur; tıbbi tavsiye, tanı veya kesin '
           'güvenlik garantisi sunmaz. Ürün formülleri üretici tarafından '
           'değiştirilebilir; tüketmeden önce mutlaka fiziksel ambalaj üzerindeki '
@@ -149,7 +149,7 @@ class LegalDocumentScreen extends StatelessWidget {
       'Barkod tarama, manuel içerik analizi ve cihaz içi temel okuma her zaman '
           'ücretsizdir. Akıllı Vision OCR ve 2 ürün yan yana karşılaştırma '
           'özellikleri ücretsiz planda haftalık 3 işlemle sınırlıdır (her '
-          'Pazartesi 00:00 UTC\'de yenilenir). FoodWise Pro bu sınırları kaldırır.',
+          'Pazartesi 00:00 UTC\'de yenilenir). FoodLens Pro bu sınırları kaldırır.',
     ),
     (
       '3. Otomatik Yenilenen Abonelikler ve İptal (Apple App Store)',

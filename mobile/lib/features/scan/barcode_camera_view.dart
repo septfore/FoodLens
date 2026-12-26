@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../config/theme.dart';
+
 /// Google ML Kit + CameraX tabanlı canlı barkod tarama bileşeni.
 ///
 /// Yalnızca gıda ambalajlarında kullanılan perakende barkod biçimlerini
@@ -94,11 +96,21 @@ class _BarcodeCameraViewState extends State<BarcodeCameraView> {
               overlayBuilder: (_, _) => IgnorePointer(
                 child: Center(
                   child: Container(
-                    width: 240,
-                    height: 110,
+                    width: 248,
+                    height: 122,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white, width: 2),
-                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppTheme.mintAccent,
+                        width: 2.5,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.mintAccent.withValues(alpha: 0.28),
+                          blurRadius: 18,
+                          spreadRadius: 1,
+                        ),
+                      ],
                     ),
                   ),
                 ),

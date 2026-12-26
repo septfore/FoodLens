@@ -8,6 +8,7 @@ import 'core/api_client.dart';
 import 'features/history/history_view_model.dart';
 import 'features/home/backend_status_view_model.dart';
 import 'features/profile/profile_view_model.dart';
+import 'features/settings/theme_view_model.dart';
 import 'features/subscription/entitlement_view_model.dart';
 import 'repositories/analysis_repository.dart';
 import 'repositories/entitlement_repository.dart';
@@ -138,13 +139,20 @@ class FoodWiseApp extends StatelessWidget {
             pageSize: historyPageSize,
           ),
         ),
+        ChangeNotifierProvider<ThemeViewModel>(
+          create: (_) => ThemeViewModel()..load(),
+        ),
       ],
-      child: MaterialApp(
-        title: 'FoodWise',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        initialRoute: AppRoutes.home,
-        onGenerateRoute: AppRouter.onGenerateRoute,
+      child: Consumer<ThemeViewModel>(
+        builder: (_, themeVm, _) => MaterialApp(
+          title: 'FoodLens',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeVm.themeMode,
+          initialRoute: AppRoutes.home,
+          onGenerateRoute: AppRouter.onGenerateRoute,
+        ),
       ),
     );
   }

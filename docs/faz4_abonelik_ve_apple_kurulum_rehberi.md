@@ -30,6 +30,8 @@ Render Dashboard → `foodwise-api` servisiniz → **Environment** sekmesine şu
 | `LEGAL_PRIVACY_URL` | `https://septfore.github.io/FoodLens/legal/privacy.html` |
 | `LEGAL_TERMS_URL` | `https://septfore.github.io/FoodLens/legal/terms.html` |
 
+> **Durum Notu (Yapılacak):** `REVENUECAT_ENTITLEMENT_ID`, `REVENUECAT_WEBHOOK_AUTH_HEADER` ve `REVENUECAT_SECRET_API_KEY` henüz Render Environment Variables içine **eklenmedi** — RevenueCat hesabı/paneli kurulduğunda Render'a eklenecek.
+
 > **JWT doğrulama notu:** Backend, `SUPABASE_URL` üzerinden `{SUPABASE_URL}/auth/v1/.well-known/jwks.json` (ES256/RS256) ve `/auth/v1/user` yedek doğrulamasını otomatik yapar. Eski HS256 JWT kullanan bir projeniz varsa ayrıca `SUPABASE_JWT_SECRET` ekleyebilirsiniz.
 
 ---
@@ -50,7 +52,7 @@ App Store Connect gönderiminde canlı HTTPS **Privacy Policy** ve **Terms of Us
 
 ## 4. Supabase Auth (Apple ile Giriş) & RevenueCat Webhook Bağlantısı
 
-*(Apple Developer hesabı ve Faz 5 iOS kurulumuyla birlikte tamamlanır)*
+> **Durum Notu (Yapılacak):** Apple Developer hesabı henüz **açılmadı**; aşağıdaki Apple Sign-In, App Store Connect ve RevenueCat adımları hesap açıldıktan sonra uygulanacak.
 
 1. **Supabase Dashboard → Authentication → Providers → Apple:**
    - Apple Developer Portal'dan alınan **Bundle ID** / **Services ID**, **Team ID**, **Key ID** ve `.p8` gizli anahtarını tanımlayın.

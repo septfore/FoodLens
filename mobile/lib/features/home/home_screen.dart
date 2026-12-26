@@ -2,24 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/router.dart';
+import '../../config/theme.dart';
 import '../../core/widgets/disclaimer_card.dart';
-import '../../core/widgets/status_banner.dart';
-import '../../data/mock_data.dart';
+import '../../core/widgets/foodwise_logo.dart';
 import '../../models/avatar_option.dart';
-import '../../models/enums.dart';
-import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 import '../subscription/entitlement_view_model.dart';
 import '../subscription/paywall_screen.dart';
-import 'backend_status_view_model.dart';
 
-/// Uygulamanın ana ekranı.
+/// FoodLens Ana Sayfa (Midnight Health dashboard).
 ///
-/// Kullanıcıya:
-/// 1. Yerel FastAPI backend bağlantı durumunu (canlı `/v1/health` kontrolü),
-/// 2. Profilindeki aktif beslenme kısıtlamalarının hızlı özetini,
-/// 3. 3 analiz giriş yolunu (barkod, etiket fotoğrafı, manuel giriş),
-/// 4. Örnek analiz sonuçlarını sunar.
+/// Yalın odak:
+/// 1. Markalı FoodLens üst çubuğu ve abonelik/kota rozeti,
+/// 2. Aktif alerjen profili özet kartı,
+/// 3. Birincil odak olan Barkod Tara hero aksiyonu + Etiket Fotoğrafı / 2 Ürün
+///    Karşılaştırma / Manuel Giriş / Eksik Ürün Ekle aksiyonları,
+/// 4. Sabit tıbbi feragatname notu.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -33,42 +31,82 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = AppTheme.accentFor(context);
+    final warning = AppTheme.warningFor(context);
     final profileVm = context.watch<ProfileViewModel>();
-    final historyVm = context.watch<HistoryViewModel>();
     final entitlementVm = context.watch<EntitlementViewModel>();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FoodWise'),
+        titleSpacing: 20,
+        title: Row(
+          children: [
+            const FoodLensLogoMark(size: 32),
+            const SizedBox(width: 10),
+            Text(
+              'FoodLens',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+              ),
+            ),
+          ],
+        ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: ActionChip(
-              visualDensity: VisualDensity.compact,
-              avatar: Icon(
-                entitlementVm.isPro
-                    ? Icons.workspace_premium
-                    : Icons.bolt_outlined,
-                size: 16,
-                color: theme.colorScheme.primary,
+            padding: const EdgeInsets.only(right: 20),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => showPaywallScreen(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: entitlementVm.isPro
+                      ? warning.withValues(alpha: 0.16)
+                      : accent.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: entitlementVm.isPro
+                        ? warning.withValues(alpha: 0.40)
+                        : accent.withValues(alpha: 0.32),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      entitlementVm.isPro
+                          ? Icons.workspace_premium_rounded
+                          : Icons.auto_awesome_rounded,
+                      size: 14,
+                      color: entitlementVm.isPro ? warning : accent,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      entitlementVm.shortBadgeLabel,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: entitlementVm.isPro ? warning : accent,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              label: Text(entitlementVm.shortBadgeLabel),
-              onPressed: () => showPaywallScreen(context),
             ),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
         children: [
-          // Backend canlı bağlantı durumu kartı
-          const _BackendStatusCard(),
-          const SizedBox(height: 12),
-
-          // Kullanıcı karşılama ve aktif profil özeti
+          // 1. Aktif profil özeti
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -77,9 +115,9 @@ class HomeScreen extends StatelessWidget {
                       ProfileAvatar(
                         avatarId: profileVm.avatarId,
                         customPhotoBase64: profileVm.customPhotoBase64,
-                        radius: 20,
+                        radius: 22,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,15 +126,14 @@ class HomeScreen extends StatelessWidget {
                               profileVm.displayName.isEmpty
                                   ? 'Merhaba'
                                   : 'Merhaba, ${profileVm.displayName}',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               'Aktif Kısıtlamalarınız (${profileVm.restrictions.length})',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                           ],
                         ),
@@ -107,14 +144,12 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   if (profileVm.restrictions.isEmpty)
                     Text(
                       'Henüz kısıtlama seçilmedi. Profil sekmesinden '
                       'alerji, çölyak veya beslenme tercihlerinizi ekleyebilirsiniz.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall,
                     )
                   else
                     Wrap(
@@ -122,9 +157,25 @@ class HomeScreen extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         for (final item in profileVm.restrictions)
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(item.displayName),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: accent.withValues(alpha: 0.28),
+                              ),
+                            ),
+                            child: Text(
+                              item.displayName,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: accent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -132,140 +183,149 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
+          // 2. Ürün Analiz Et — Barkod Tara birincil vurgu
           Text(
             'Ürün Analiz Et',
             style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
-          _ActionCard(
-            icon: Icons.qr_code_scanner,
-            title: 'Barkod Tara',
-            subtitle: 'Ürün barkodunu okutun veya barkod numarasını girin',
-            onTap: () => Navigator.of(context).pushNamed(AppRoutes.scan),
-          ),
-          const SizedBox(height: 10),
-          _ActionCard(
-            icon: Icons.photo_camera_outlined,
-            title: 'Etiket Fotoğrafı / Galeri',
-            subtitle: 'İçindekiler etiketini okutup kontrol ederek analiz edin',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRoutes.labelInput,
-              arguments: true,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _ActionCard(
-            icon: Icons.edit_note_outlined,
-            title: 'İçerik Listesini Manuel Gir',
-            subtitle: 'İçindekiler metnini yazarak veya yapıştırarak kontrol edin',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRoutes.labelInput,
-              arguments: false,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _ActionCard(
-            icon: Icons.compare_arrows,
-            title: '2 Ürünü Yan Yana Karşılaştır',
-            subtitle:
-                'Herhangi iki ürünü barkod, etiket fotoğrafı veya geçmişten seçip besin ve içerik farklarını kıyaslayın',
-            onTap: () => Navigator.of(context).pushNamed(AppRoutes.compare),
-          ),
-          const SizedBox(height: 10),
-          _ActionCard(
-            icon: Icons.add_box_outlined,
-            title: 'Eksik Ürün / Besin Verisi Ekle',
-            subtitle:
-                'Bulunmayan ürün veya besin değerlerini ortak kataloğa kaydedin',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRoutes.contributeProduct,
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          if (historyVm.items.isNotEmpty) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Son Analizleriniz',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+          // Birincil Hero Buton: Barkod Tara (Mint vurgu)
+          Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.scan),
+              child: Ink(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? const [AppTheme.mintAccent, Color(0xFF2DD4BF)]
+                        : const [AppTheme.lightMint, Color(0xFF0F766E)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: isDark ? 0.20 : 0.24),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Barkod Tara',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: isDark ? AppTheme.mintInk : Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Kamerayla barkod okutun veya barkod numarası girerek anında analiz edin',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: (isDark ? AppTheme.mintInk : Colors.white)
+                                  .withValues(alpha: 0.82),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: (isDark ? Colors.black : Colors.white)
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(
+                        Icons.qr_code_scanner_rounded,
+                        size: 28,
+                        color: isDark ? AppTheme.mintInk : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // İkincil 2 Sütunlu Hızlı Kartlar
+          Row(
+            children: [
+              Expanded(
+                child: _QuickTileCard(
+                  icon: Icons.photo_camera_outlined,
+                  tint: accent,
+                  title: 'Etiket Fotoğrafı / Galeri',
+                  subtitle: 'İçindekiler etiketini fotoğraftan oku',
+                  onTap: () => Navigator.of(context).pushNamed(
+                    AppRoutes.labelInput,
+                    arguments: true,
                   ),
                 ),
-                if (onOpenHistoryTab != null)
-                  TextButton(
-                    onPressed: onOpenHistoryTab,
-                    child: const Text('Tümünü Gör'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _QuickTileCard(
+                  icon: Icons.compare_arrows_rounded,
+                  tint: warning,
+                  title: '2 Ürünü Yan Yana Karşılaştır',
+                  subtitle: 'İçerik ve besin farklarını kıyasla',
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.compare),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Gruplanmış Ek Analiz Seçenekleri
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                _CompactActionRow(
+                  icon: Icons.edit_note_rounded,
+                  title: 'İçerik Listesini Manuel Gir',
+                  subtitle: 'İçindekiler metnini yazarak veya yapıştırarak kontrol edin',
+                  onTap: () => Navigator.of(context).pushNamed(
+                    AppRoutes.labelInput,
+                    arguments: false,
                   ),
+                ),
+                const Divider(height: 1),
+                _CompactActionRow(
+                  icon: Icons.add_box_outlined,
+                  title: 'Eksik Ürün / Besin Verisi Ekle',
+                  subtitle:
+                      'Bulunmayan ürün veya besin değerlerini moderasyona gönderin',
+                  onTap: () => Navigator.of(context).pushNamed(
+                    AppRoutes.contributeProduct,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 6),
-            for (final recent in historyVm.items.take(3)) ...[
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  onTap: () => Navigator.of(context).pushNamed(
-                    AppRoutes.analysis,
-                    arguments: recent,
-                  ),
-                  title: Text(
-                    recent.productName,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${recent.inputType.labelTr} · ${recent.createdAtTr}',
-                  ),
-                  trailing: StatusChip(status: recent.overallStatus),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            const SizedBox(height: 16),
-          ],
-
-          Text(
-            'Örnek Analiz Sonuçları (4 Durum)',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Her durumun arayüzde nasıl gösterildiğini incelemek için bir '
-            'ürüne dokunun.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 22),
 
-          for (final sample in MockData.initialAnalyses()) ...[
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                onTap: () => Navigator.of(context).pushNamed(
-                  AppRoutes.analysis,
-                  arguments: sample,
-                ),
-                title: Text(
-                  sample.productName,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(sample.brand ?? sample.source.labelTr),
-                trailing: StatusChip(status: sample.overallStatus),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-
-          const SizedBox(height: 12),
+          // 3. Tıbbi Feragatname (korunur)
           const DisclaimerCard(),
         ],
       ),
@@ -273,128 +333,69 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _BackendStatusCard extends StatelessWidget {
-  const _BackendStatusCard();
+class _QuickTileCard extends StatelessWidget {
+  const _QuickTileCard({
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final vm = context.watch<BackendStatusViewModel>();
-
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: switch (vm.state) {
-          BackendConnectionState.checking => Row(
-            children: [
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Backend bağlantısı kontrol ediliyor...',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ),
-          BackendConnectionState.connected => Row(
-            children: [
-              Icon(
-                Icons.cloud_done_outlined,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Backend bağlı',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    Text(
-                      '${vm.health?.service ?? 'foodwise-api'} · v${vm.health?.version ?? '-'}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Bağlantıyı yeniden kontrol et',
-                onPressed: vm.checkConnection,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          BackendConnectionState.error => Column(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.cloud_off_outlined,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Backend bağlantısı yok',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          vm.errorMessage ?? 'Sunucuya ulaşılamadı.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Hedef adres: ${vm.baseUrl}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonalIcon(
-                  onPressed: vm.checkConnection,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Tekrar Dene'),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(13),
                 ),
+                child: Icon(icon, color: tint, size: 22),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 12.5),
               ),
             ],
           ),
-        },
+        ),
       ),
     );
   }
 }
 
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
+class _CompactActionRow extends StatelessWidget {
+  const _CompactActionRow({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -409,53 +410,51 @@ class _ActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+              child: Icon(
+                icon,
+                color: theme.colorScheme.onSurface,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.chevron_right,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );

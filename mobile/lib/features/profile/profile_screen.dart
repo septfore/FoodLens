@@ -16,7 +16,9 @@ import 'profile_view_model.dart';
 /// Kullanıcının cihazında saklanan yerel profilini ve 4 gruptaki beslenme
 /// kısıtlamalarını yönettiği ekran.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.onOpenSettingsTab});
+
+  final VoidCallback? onOpenSettingsTab;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +29,12 @@ class ProfileScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Beslenme Profilim'),
         actions: [
+          if (onOpenSettingsTab != null)
+            IconButton(
+              tooltip: 'Ayarlar',
+              onPressed: onOpenSettingsTab,
+              icon: const Icon(Icons.settings_outlined),
+            ),
           IconButton(
             tooltip: 'Kısıtlama ekle',
             onPressed: () => _showAddRestrictionSheet(context),
@@ -35,12 +43,12 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 96),
         children: [
           // 1. Profil kimlik kartı (Avatar + İsim + Düzenle)
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   ProfileAvatar(
@@ -55,7 +63,7 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         Text(
                           vm.displayName.isEmpty
-                              ? 'FoodWise Kullanıcısı'
+                              ? 'FoodLens Kullanıcısı'
                               : vm.displayName,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
@@ -677,7 +685,7 @@ class _AccountAndSubscriptionCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    entVm.isPro ? 'FoodWise Pro Aktif' : 'Abonelik ve Hesap',
+                    entVm.isPro ? 'FoodLens Pro Aktif' : 'Abonelik ve Hesap',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -741,7 +749,7 @@ class _AccountAndSubscriptionCard extends StatelessWidget {
                 label: Text(
                   entVm.isPro
                       ? 'Abonelik ve Kota Detayları'
-                      : 'FoodWise Pro\'ya Geç',
+                      : 'FoodLens Pro\'ya Geç',
                 ),
               ),
             ),

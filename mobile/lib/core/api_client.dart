@@ -256,7 +256,7 @@ class ApiClient {
   String _defaultMessageForType(ApiErrorType type) => switch (type) {
     ApiErrorType.unauthorized => 'Bu işlem için oturum açmanız gerekiyor.',
     ApiErrorType.quotaExceeded =>
-      'Haftalık ücretsiz akıllı kullanım hakkınız doldu. FoodWise Pro ile sınırsız devam edebilirsiniz.',
+      'Haftalık ücretsiz akıllı kullanım hakkınız doldu. FoodLens Pro ile sınırsız devam edebilirsiniz.',
     ApiErrorType.notFound => 'İstenen kayıt bulunamadı.',
     ApiErrorType.validation => 'Gönderilen bilgiler geçersiz.',
     ApiErrorType.server => 'Sunucu tarafında geçici bir hata oluştu.',

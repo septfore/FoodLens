@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/theme.dart';
+import '../../core/widgets/foodwise_logo.dart';
 import '../../data/restriction_catalog.dart';
 import '../../models/avatar_option.dart';
 import '../../models/enums.dart';
@@ -207,17 +209,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildStepOne(ThemeData theme) {
+    final accent = AppTheme.accentFor(context);
     return ListView(
       key: const ValueKey('onboarding_step_1'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
-        Text(
-          'FoodWise\'a Hoş Geldin',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            const FoodLensLogoMark(size: 48, showShadow: true),
+            const SizedBox(width: 14),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'FOOD INTELLIGENCE',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'FoodLens\'e Hoş Geldin',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
         Text(
           'Hesap açmana gerek yok. Profil bilgilerin yalnızca bu cihazda '
           'saklanır; ürünleri sana özel değerlendirebilmemiz için kısa bir '
@@ -441,7 +464,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildStepTwo(ThemeData theme) {
     return ListView(
       key: const ValueKey('onboarding_step_2'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
         Text(
           'Hastalık ve İntolerans Kısıtlamaları',
