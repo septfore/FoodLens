@@ -191,6 +191,21 @@ void main() {
         ),
         'http://192.168.1.50:8000',
       );
+      expect(
+        AppEnv.resolveApiBaseUrl(
+          overrideUrl: '  https://foodwise-api-demo.a.run.app/  ',
+          isWeb: false,
+          platform: TargetPlatform.iOS,
+        ),
+        'https://foodwise-api-demo.a.run.app',
+      );
+      expect(
+        AppEnv.resolveApiBaseUrl(
+          isWeb: false,
+          platform: TargetPlatform.iOS,
+        ),
+        'http://127.0.0.1:8000',
+      );
     });
   });
 }

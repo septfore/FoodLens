@@ -14,6 +14,7 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass
 from functools import lru_cache
+import os
 from pathlib import Path
 import re
 
@@ -168,6 +169,9 @@ class IngredientDictionary:
 
 
 def _default_seed_dir() -> Path:
+    env_seed = os.getenv("SEED_DIR", "").strip()
+    if env_seed:
+        return Path(env_seed)
     # backend/app/services/dictionary_loader.py → repo kökü → database/seed
     return Path(__file__).resolve().parents[3] / "database" / "seed"
 

@@ -1,0 +1,35 @@
+# Versiyon kontrolü ve IDE dosyaları
+.git
+.gitignore
+.vscode
+.idea
+
+# Mobil uygulama (Cloud Run yalnızca Python backend'i derler)
+mobile/
+
+# Dokümantasyon ve kök Markdown dosyaları
+docs/
+*.md
+
+# Migrasyon SQL dosyaları (Supabase'e ayrı uygulanır, konteynere gerekmez)
+database/migrations/
+
+# Yerel sanal ortamlar, gizli .env dosyaları, testler ve tek seferlik betikler
+backend/.venv/
+backend/venv/
+backend/.env
+backend/.env.*
+.env
+.env.*
+backend/.pytest_cache/
+backend/tests/
+backend/scripts/
+
+# Python önbellek ve işletim sistemi dosyaları
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/*.log
+.DS_Store
+Thumbs.db

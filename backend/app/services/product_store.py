@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -189,17 +190,19 @@ def expand_matching_category_tags(category_tag: str | None) -> list[str]:
     return [raw]
 
 
+def _resolve_seed_dir() -> Path:
+    env_seed = os.getenv("SEED_DIR", "").strip()
+    if env_seed:
+        return Path(env_seed)
+    return Path(__file__).resolve().parents[3] / "database" / "seed"
+
+
 def _default_demo_products_path() -> Path:
-    return Path(__file__).resolve().parents[3] / "database" / "seed" / "demo_products.json"
+    return _resolve_seed_dir() / "demo_products.json"
 
 
 def _default_brand_csv_path() -> Path:
-    return (
-        Path(__file__).resolve().parents[3]
-        / "database"
-        / "seed"
-        / "curated_brand_products.csv"
-    )
+    return _resolve_seed_dir() / "curated_brand_products.csv"
 
 
 def compute_product_data_quality(

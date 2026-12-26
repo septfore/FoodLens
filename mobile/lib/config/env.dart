@@ -11,9 +11,9 @@ class AppEnv {
     'API_BASE_URL',
   );
 
-  /// Çalışılan platforma göre uygun yerel backend adresini seçer:
-  /// - `--dart-define=API_BASE_URL=...` verildiyse her zaman o adres kullanılır.
-  /// - Web (Chrome/Edge) veya masaüstünde: `http://127.0.0.1:8000`
+  /// Çalışılan platforma göre uygun backend adresini seçer:
+  /// - `--dart-define=API_BASE_URL=https://...run.app` verildiyse her zaman o adres kullanılır.
+  /// - Web (Chrome/Edge) veya masaüstünde / iOS simülatöründe: `http://127.0.0.1:8000`
   /// - Android emülatöründe: `http://10.0.2.2:8000`
   static String get apiBaseUrl => resolveApiBaseUrl(
     overrideUrl: _definedApiBaseUrl,
@@ -21,14 +21,19 @@ class AppEnv {
     platform: defaultTargetPlatform,
   );
 
+  /// Canlı HTTPS backend (Cloud Run vb.) kullanılıp kullanılmadığını bildirir.
+  static bool get isHttpsRemote =>
+      apiBaseUrl.toLowerCase().startsWith('https://');
+
   @visibleForTesting
   static String resolveApiBaseUrl({
     String overrideUrl = '',
     required bool isWeb,
     required TargetPlatform platform,
   }) {
-    if (overrideUrl.isNotEmpty) {
-      return overrideUrl;
+    final cleaned = overrideUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (cleaned.isNotEmpty) {
+      return cleaned;
     }
     if (isWeb || platform != TargetPlatform.android) {
       return 'http://127.0.0.1:8000';

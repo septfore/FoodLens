@@ -5,8 +5,11 @@ API anahtarları ve gizli bilgiler asla bu dosyaya yazılmaz; yalnızca yerel
 """
 
 from functools import lru_cache
+import json
+from typing import Annotated, Any
+
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -15,8 +18,13 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
 
-    # Yerel geliştirmede Android emülatörü veya tarayıcı testleri için izinli kaynaklar.
-    cors_allowed_origins: list[str] = ["*"]
+    # Yerel geliştirmede Android emülatörü/tarayıcı, Cloud Run'da ise hem JSON dizi
+    # hem virgülle ayrılmış metin ("https://a.com,https://b.com" veya "*") destekler.
+    cors_allowed_origins: Annotated[list[str], NoDecode] = ["*"]
+    # Cloud Run / reverse proxy arkasında X-Forwarded-For ve X-Forwarded-Proto başlıklarına güven.
+    trust_proxy_headers: bool = True
+    # İsteğe bağlı özel seed klasörü (boşsa repo kökündeki database/seed kullanılır).
+    seed_dir: str = ""
     # Temel API hız sınırı (dakikada istemci başına en fazla POST isteği; 0 = kapalı).
     api_rate_limit_per_minute: int = 60
 
@@ -57,6 +65,28 @@ class Settings(BaseSettings):
     gemini_max_cache_entries: int = 256
     gemini_max_requests_per_minute: int = 15
     gemini_max_daily_requests: int = 200
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: Any) -> list[str]:
+        if isinstance(value, list):
+            cleaned = [str(item).strip() for item in value if str(item).strip()]
+            return cleaned or ["*"]
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return ["*"]
+            if raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, list):
+                        cleaned = [str(item).strip() for item in parsed if str(item).strip()]
+                        return cleaned or ["*"]
+                except json.JSONDecodeError:
+                    pass
+            cleaned = [part.strip() for part in raw.split(",") if part.strip()]
+            return cleaned or ["*"]
+        return ["*"]
 
     @field_validator("supabase_url")
     @classmethod

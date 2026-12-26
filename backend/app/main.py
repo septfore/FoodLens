@@ -41,6 +41,17 @@ def _error_json(
     return JSONResponse(status_code=status_code, content=payload.model_dump())
 
 
+def _extract_client_ip(request: Request, *, trust_proxy_headers: bool) -> str:
+    """Cloud Run / ters vekil arkasında gerçek istemci IP adresini çıkarır."""
+    if trust_proxy_headers:
+        forwarded_for = request.headers.get("x-forwarded-for", "").strip()
+        if forwarded_for:
+            first_ip = forwarded_for.split(",", 1)[0].strip()
+            if first_ip:
+                return first_ip
+    return request.client.host if request.client else "unknown"
+
+
 def create_app(settings_override: Settings | None = None) -> FastAPI:
     """FastAPI uygulama örneğini oluşturur ve yapılandırır."""
     settings = settings_override or get_settings()
@@ -60,18 +71,33 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
     )
 
     # Temel istemci bazlı POST hız sınırı + HTTP güvenlik başlıkları
     post_request_windows: dict[str, deque[float]] = {}
     max_post_rpm = settings.api_rate_limit_per_minute
+    trust_proxy = settings.trust_proxy_headers
+    is_production = settings.environment.strip().lower() == "production"
 
     @app.middleware("http")
     async def security_headers_and_rate_limit(request: Request, call_next):
+        is_https = is_production or (
+            trust_proxy
+            and request.headers.get("x-forwarded-proto", "").strip().lower() == "https"
+        )
         if max_post_rpm > 0 and request.method == "POST":
-            client_ip = request.client.host if request.client else "unknown"
+            client_ip = _extract_client_ip(request, trust_proxy_headers=trust_proxy)
             now = time.monotonic()
+            # Uzun ömürlü Cloud Run örneklerinde bellek şişmesini önlemek için eski kovaları temizle
+            if len(post_request_windows) > 1000:
+                stale_ips = [
+                    ip
+                    for ip, dq in post_request_windows.items()
+                    if not dq or (now - dq[-1]) >= 60.0
+                ]
+                for ip in stale_ips:
+                    post_request_windows.pop(ip, None)
             window = post_request_windows.setdefault(client_ip, deque())
             while window and (now - window[0]) >= 60.0:
                 window.popleft()
@@ -88,6 +114,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
                 resp.headers["X-Content-Type-Options"] = "nosniff"
                 resp.headers["X-Frame-Options"] = "DENY"
                 resp.headers["Referrer-Policy"] = "no-referrer"
+                if is_https:
+                    resp.headers["Strict-Transport-Security"] = (
+                        "max-age=31536000; includeSubDomains"
+                    )
                 return resp
             window.append(now)
 
@@ -95,6 +125,11 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if is_https:
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
         if (
             request.url.path.startswith("/v1/analyses")
             or request.url.path.startswith("/v1/compare")
