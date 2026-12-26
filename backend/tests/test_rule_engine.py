@@ -474,3 +474,60 @@ def test_parenthetical_percentages_and_ocr_percent_noise_ignored() -> None:
     )
     assert result.unknown_ingredients == []
     assert result.overall_status == "NO_CONFLICT_FOUND"
+
+
+def test_chips_label_ingredients_recognized_and_lactic_acid_not_false_dairy() -> None:
+    """Kurutulmuş patates, maltodekstrin, laktik asit (E270), silikon dioksit (E551)
+    ve çeşni bileşenleri sözlükte tanınmalı; yoğurt tozu süt/laktoz yakalarken
+    laktik asit tek başına yanlış süt alerjisi vermemelidir."""
+    dictionary = get_ingredient_dictionary()
+
+    # 1. Tam Yoğurt & Soğanlı Cips etiketi: 0 bilinmeyen madde, yoğurt tozundan süt/laktoz CONFLICT
+    chips_res = evaluate_product_ingredients(
+        ingredients_text=(
+            "Kurutulmuş patates, ayçiçek yağı, mısır unu, çeşni "
+            "(yoğurt tozu, soğan tozu, sarımsak tozu, maltodekstrin, dekstroz, "
+            "maya özütü, tuz, asitlik düzenleyiciler (laktik asit, sitrik asit), "
+            "topaklanmayı önleyici (silikon dioksit), maydanoz, aroma vericiler)."
+        ),
+        restrictions=[
+            UserRestrictionInput(restriction_code="milk", kind="allergy", warn_traces=True),
+            UserRestrictionInput(restriction_code="lactose", kind="intolerance", warn_traces=True),
+            UserRestrictionInput(restriction_code="gluten", kind="medical", warn_traces=True),
+        ],
+        dictionary=dictionary,
+    )
+    assert chips_res.unknown_ingredients == []
+    assert chips_res.overall_status == "CONFLICT"
+    status_by_code = {f.restriction_code: f.status for f in chips_res.findings}
+    assert status_by_code["milk"] == "CONFLICT"
+    assert status_by_code["lactose"] == "CONFLICT"
+    assert "gluten" not in status_by_code
+
+    # 2. Sadece laktik asit (E270) + silikon dioksit (E551) + maltodekstrin -> süt alerjisi TETİKLEMEMELİ
+    plain_res = evaluate_product_ingredients(
+        ingredients_text=(
+            "Kurutulmuş patates, ayçiçek yağı, maltodekstrin, tuz, "
+            "asitlik düzenleyici (laktik asit, E270), topaklanmayı önleyici (E551)."
+        ),
+        restrictions=[
+            UserRestrictionInput(restriction_code="milk", kind="allergy", warn_traces=True),
+            UserRestrictionInput(restriction_code="lactose", kind="intolerance", warn_traces=True),
+        ],
+        dictionary=dictionary,
+    )
+    assert plain_res.unknown_ingredients == []
+    assert plain_res.overall_status == "NO_CONFLICT_FOUND"
+
+    # 3. Tüm seed CSV dosyalarında kayık sütun veya tekrar eden anahtar olmamalı
+    import csv
+    from pathlib import Path
+
+    seed_dir = Path(__file__).resolve().parents[2] / "database" / "seed"
+    for fname in ("ingredients.csv", "ingredient_aliases.csv", "ingredient_rules.csv"):
+        with (seed_dir / fname).open("r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        assert rows, f"{fname} boş olmamalı"
+        for idx, row in enumerate(rows, start=2):
+            assert None not in row, f"{fname}:{idx} fazla virgül (tırnaksız alan) içeriyor: {row}"
+            assert all(v is not None for v in row.values()), f"{fname}:{idx} eksik sütun içeriyor: {row}"

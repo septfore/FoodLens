@@ -150,13 +150,22 @@ cream,krema,tr
 cream,süt kreması,tr
 cream,cream,en
 yogurt,yoğurt,tr
+yogurt,yoğurt tozu,tr
+yogurt,yağsız yoğurt tozu,tr
 yogurt,yogurt,en
+yogurt,yogurt powder,en
 yogurt,yoghurt,en
+yogurt,yoghurt powder,en
 cheese,peynir,tr
+cheese,peynir tozu,tr
 cheese,kaşar peyniri,tr
 cheese,beyaz peynir,tr
 cheese,lor peyniri,tr
+cheese,cheddar peyniri,tr
+cheese,cheddar peynir tozu,tr
 cheese,cheese,en
+cheese,cheese powder,en
+cheese,cheddar cheese,en
 lactose,laktoz,tr
 lactose,lactose,en
 egg,yumurta,tr
@@ -523,3 +532,94 @@ chocolate,çikolata,tr
 chocolate,çikolata tozu,tr
 chocolate,chocolate,en
 chocolate,chocolate powder,en
+yeast,maya özütü,tr
+yeast,yeast extract,en
+salt,iyotlu tuz,tr
+potato,patates,tr
+potato,kurutulmuş patates,tr
+potato,patates gevreği,tr
+potato,patates tozu,tr
+potato,patates unu,tr
+potato,potato,en
+potato,potatoes,en
+potato,dehydrated potatoes,en
+potato,dried potatoes,en
+potato,potato flakes,en
+corn,mısır,tr
+corn,mısır unu,tr
+corn,mısır irmiği,tr
+corn,mısır gritsi,tr
+corn,corn,en
+corn,corn flour,en
+corn,cornmeal,en
+corn,maize,en
+corn,maize flour,en
+maltodextrin,maltodekstrin,tr
+maltodextrin,mısır maltodekstrini,tr
+maltodextrin,patates maltodekstrini,tr
+maltodextrin,buğday maltodekstrini,tr
+maltodextrin,maltodextrin,en
+dextrose,dekstroz,tr
+dextrose,dextrose,en
+lactic_acid,laktik asit,tr
+lactic_acid,lactic acid,en
+malic_acid,malik asit,tr
+malic_acid,malic acid,en
+silicon_dioxide,silikon dioksit,tr
+silicon_dioxide,silisyum dioksit,tr
+silicon_dioxide,silicon dioxide,en
+disodium_guanylate,disodyum guanilat,tr
+disodium_guanylate,disodyum 5'-guanilat,tr
+disodium_guanylate,disodium guanylate,en
+disodium_inosinate,disodyum inosinat,tr
+disodium_inosinate,disodyum 5'-inosinat,tr
+disodium_inosinate,disodium inosinate,en
+disodium_ribonucleotides,disodyum 5'-ribonükleotidler,tr
+disodium_ribonucleotides,disodyum ribonükleotidler,tr
+disodium_ribonucleotides,disodium 5'-ribonucleotides,en
+disodium_ribonucleotides,disodium ribonucleotides,en
+onion_powder,soğan,tr
+onion_powder,soğan tozu,tr
+onion_powder,kurutulmuş soğan,tr
+onion_powder,taze soğan,tr
+onion_powder,yeşil soğan,tr
+onion_powder,frenk soğanı,tr
+onion_powder,onion,en
+onion_powder,onion powder,en
+onion_powder,dried onion,en
+onion_powder,spring onion,en
+onion_powder,chives,en
+garlic_powder,sarımsak,tr
+garlic_powder,sarımsak tozu,tr
+garlic_powder,kurutulmuş sarımsak,tr
+garlic_powder,garlic,en
+garlic_powder,garlic powder,en
+herbs_spices,maydanoz,tr
+herbs_spices,kurutulmuş maydanoz,tr
+herbs_spices,dereotu,tr
+herbs_spices,kekik,tr
+herbs_spices,nane,tr
+herbs_spices,karabiber,tr
+herbs_spices,kırmızı biber,tr
+herbs_spices,kırmızı toz biber,tr
+herbs_spices,paprika,tr
+herbs_spices,baharat,tr
+herbs_spices,baharatlar,tr
+herbs_spices,baharat karışımı,tr
+herbs_spices,mevsim yeşillikleri,tr
+herbs_spices,parsley,en
+herbs_spices,dill,en
+herbs_spices,spices,en
+herbs_spices,herbs,en
+herbs_spices,black pepper,en
+herbs_spices,red pepper,en
+paprika_extract,paprika ekstraktı,tr
+paprika_extract,paprika özütü,tr
+paprika_extract,kapsantin,tr
+paprika_extract,paprika extract,en
+modified_starch,modifiye nişasta,tr
+modified_starch,modifiye mısır nişastası,tr
+modified_starch,modifiye patates nişastası,tr
+modified_starch,modified starch,en
+modified_starch,modified corn starch,en
+modified_starch,modified potato starch,en

@@ -88,3 +88,9 @@ vitamin_d,vegan,possible,D vitamini kaynağı etikette belirtilmemiş; hayvansal
 chocolate,milk,possible,Çikolatanın türü (sütlü/bitter) belirtilmemiş; süt içerebilir.,Curated_Dict
 chocolate,lactose,possible,Çikolatanın türü belirtilmemiş; laktoz içerebilir.,Curated_Dict
 chocolate,vegan,possible,Çikolatanın türü belirtilmemiş; hayvansal süt bileşeni içerebilir.,Curated_Dict
+disodium_guanylate,vegan,possible,E627 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+disodium_guanylate,vegetarian,possible,E627 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+disodium_inosinate,vegan,possible,E631 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+disodium_inosinate,vegetarian,possible,E631 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+disodium_ribonucleotides,vegan,possible,E635 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict
+disodium_ribonucleotides,vegetarian,possible,E635 bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict

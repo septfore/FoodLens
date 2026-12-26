@@ -9,7 +9,7 @@ barley,Arpa,,Tahıl / Ana bileşen,Glüten içeren arpa tahılı.,TGK_Etiketleme
 barley_malt,Arpa maltı / Malt özütü,,Tatlandırıcı / Aroma,Arpadan üretilen malt; glüten içerir.,TGK_Etiketleme_Ek1,true
 rye,Çavdar,,Tahıl / Ana bileşen,Glüten içeren çavdar tahılı.,TGK_Etiketleme_Ek1,true
 spelt,Kılçıksız buğday (Siyez/Spelt),,Tahıl / Ana bileşen,Glüten içeren buğday türü.,TGK_Etiketleme_Ek1,true
-gluten,Glüten,,Protein / Bağlayıcı,Buğday, arpa ve çavdarda bulunan tahıl proteini.,TGK_Etiketleme_Ek1,true
+gluten,Glüten,,Protein / Bağlayıcı,"Buğday, arpa ve çavdarda bulunan tahıl proteini.",TGK_Etiketleme_Ek1,true
 oats,Yulaf,,Tahıl,Çölyak için yalnızca sertifikalı glütensiz yulaf uygundur; çapraz bulaşma riski taşır.,TGK_Etiketleme_Ek1,true
 gluten_free_oats,Glütensiz yulaf,,Tahıl,Glütensiz sertifikalı işlenmiş yulaf.,Curated_Dict,true
 milk,Süt,,Süt ürünü,Hayvansal süt; süt proteini ve doğal süt şekeri (laktoz) içerir.,TGK_Etiketleme_Ek1,true
@@ -25,7 +25,7 @@ lactose,Laktoz,,Süt şekeri,Sütte doğal olarak bulunan şeker.,TGK_Etiketleme
 coconut_milk,Hindistan cevizi sütü,,Bitkisel sıvı,Bitkisel kaynaklıdır; hayvansal süt ve laktoz içermez.,Curated_Dict,true
 almond_milk,Badem sütü,,Bitkisel içecek,Bademden üretilir; hayvansal süt ve laktoz içermez ancak sert kabuklu yemiş içerir.,Curated_Dict,true
 soy_milk,Soya sütü,,Bitkisel içecek,Soyadan üretilir; hayvansal süt ve laktoz içermez ancak soya içerir.,Curated_Dict,true
-oat_milk,Yulaf sütü,,Bitkisel içecek,Yulaftan üretilir; hayvansal süt ve laktoz içermez, glüten çapraz bulaşması olabilir.,Curated_Dict,true
+oat_milk,Yulaf sütü,,Bitkisel içecek,"Yulaftan üretilir; hayvansal süt ve laktoz içermez, glüten çapraz bulaşması olabilir.",Curated_Dict,true
 rice_milk,Pirinç sütü,,Bitkisel içecek,Pirinçten üretilen bitkisel içecek; süt ve laktoz içermez.,Curated_Dict,true
 cocoa_butter,Kakao yağı,,Bitkisel yağ,Kakao çekirdeğinden elde edilen bitkisel yağ; süt ürünü değildir.,Curated_Dict,true
 shea_butter,Shea yağı,,Bitkisel yağ,Bitkisel kaynaklı yağ; süt ürünü değildir.,Curated_Dict,true
@@ -36,7 +36,7 @@ walnut,Ceviz,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiket
 pistachio,Antep fıstığı,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
 cashew,Kaju,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
 pecan,Pekan cevizi,,Sert kabuklu yemiş,Sert kabuklu yemiş grubu alerjeni.,TGK_Etiketleme_Ek1,true
-tree_nuts,Sert kabuklu yemişler,,Sert kabuklu yemiş,Fındık, badem, ceviz vb. yemiş grubu.,TGK_Etiketleme_Ek1,true
+tree_nuts,Sert kabuklu yemişler,,Sert kabuklu yemiş,"Fındık, badem, ceviz vb. yemiş grubu.",TGK_Etiketleme_Ek1,true
 peanut,Yer fıstığı,,Baklagil / Alerjen,Yüksek hassasiyet oluşturabilen ana gıda alerjeni.,TGK_Etiketleme_Ek1,true
 soy,Soya,,Baklagil / Alerjen,Bitkisel protein veya yağ kaynağı soya.,TGK_Etiketleme_Ek1,true
 soy_lecithin,Soya lesitini,E322,Emülgatör,Yağ ve su bazlı bileşenlerin karışık kalmasını sağlayan soya kaynaklı emülgatör.,TGK_Etiketleme_Ek1,true
@@ -99,7 +99,7 @@ sucralose,Sukraloz,E955,Yapay tatlandırıcı,Şekerden türetilen düşük kalo
 vanillin,Vanilin / Vanilya,,Aroma verici,Vanilya aroması verir.,Curated_Dict,true
 cinnamon,Tarçın,,Baharat,Doğal baharat.,Curated_Dict,true
 date_paste,Hurma / Hurma ezmesi,,Meyve / Tatlandırıcı,Doğal meyve bazlı tatlandırıcı ve bağlayıcı.,Curated_Dict,true
-fruit_berry,Meyve / Meyve püresi (Çilek, Elma, Muz vb.),,Meyve bileşeni,Doğal meyve bileşeni.,Curated_Dict,true
+fruit_berry,"Meyve / Meyve püresi (Çilek, Elma, Muz vb.)",,Meyve bileşeni,Doğal meyve bileşeni.,Curated_Dict,true
 natural_flavoring,Aroma verici (kaynağı belirtilmemiş),,Aroma verici,Koku ve tat veren bileşen; kaynağı etikette belirtilmemiş.,Curated_Dict,true
 gellan_gum,Jellan gam,E418,Kıvam artırıcı,Fermentasyonla üretilen bitkisel kıvam artırıcı ve stabilizör.,Curated_Dict,true
 microcrystalline_cellulose,Mikrokristalin selüloz,E460,Kıvam artırıcı / Stabilizör,Bitkisel selüloz kaynaklı kıvam artırıcı.,Curated_Dict,true
@@ -109,3 +109,18 @@ sodium_hydroxide,Sodyum hidroksit,E524,Asitlik düzenleyici,Kraker ve simit tipi
 lactase_enzyme,Laktaz enzimi,,Enzim,Sütteki laktozu glikoz ve galaktoza parçalayan enzim.,Curated_Dict,true
 vitamin_d,D Vitamini,,Vitamin,Vitamin takviyesi; hayvansal (D3) veya bitkisel kaynaklı olabilir.,Curated_Dict,true
 chocolate,Çikolata (türü belirtilmemiş),,Aroma / Kaplama,Kakao ve şeker bazlı bileşen; süt ürünü içerebilir.,Curated_Dict,true
+potato,Patates / Kurutulmuş patates,,Ana bileşen / Sebze,Doğal olarak glüten içermeyen patates veya kurutulmuş patates gevreği.,Curated_Dict,true
+corn,Mısır / Mısır unu,,Tahıl / Ana bileşen,Doğal olarak glüten içermeyen mısır tahılı veya mısır unu/irmiği.,Curated_Dict,true
+maltodextrin,Maltodekstrin,,Taşıyıcı / Karbonhidrat,Nişastadan elde edilen aroma taşıyıcı ve kıvam düzenleyici karbonhidrat.,Curated_Dict,true
+dextrose,Dekstroz,,Tatlandırıcı,Nişastadan elde edilen basit glikoz şekeri.,Curated_Dict,true
+lactic_acid,Laktik asit,E270,Asitlik düzenleyici,Fermentasyonla üretilen asitlik düzenleyici; adına rağmen genellikle bitkisel şekerden elde edilir ve süt ürünü değildir.,Curated_Dict,true
+malic_acid,Malik asit,E296,Asitlik düzenleyici,Meyvelerde de doğal bulunan ekşilik verici asitlik düzenleyici.,Curated_Dict,true
+silicon_dioxide,Silikon dioksit,E551,Topaklanmayı önleyici,Toz karışımların ve baharatların topaklanmasını önleyen mineral kaynaklı katkı maddesi.,Curated_Dict,true
+disodium_guanylate,Disodyum guanilat,E627,Lezzet artırıcı,Tuzlu atıştırmalıklarda lezzeti belirginleştiren aroma artırıcı; bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict,true
+disodium_inosinate,Disodyum inosinat,E631,Lezzet artırıcı,Tuzlu atıştırmalıklarda umami tadını güçlendiren aroma artırıcı; bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict,true
+disodium_ribonucleotides,Disodyum 5'-ribonükleotidler,E635,Lezzet artırıcı,E627 ve E631 karışımı lezzet artırıcı; bitkisel veya hayvansal kaynaklı olabilir.,Curated_Dict,true
+onion_powder,Soğan / Soğan tozu,,Sebze / Baharat,Kurutulmuş soğan bazlı doğal baharat ve aroma bileşeni.,Curated_Dict,true
+garlic_powder,Sarımsak / Sarımsak tozu,,Sebze / Baharat,Kurutulmuş sarımsak bazlı doğal baharat bileşeni.,Curated_Dict,true
+herbs_spices,Baharat / Kurutulmuş otlar,,Baharat,"Maydanoz, dereotu, biber gibi doğal bitkisel baharat ve kurutulmuş otlar.",Curated_Dict,true
+paprika_extract,Paprika ekstraktı (Kapsantin),E160c,Renklendirici,Kırmızı biberden elde edilen doğal bitkisel renklendirici.,Curated_Dict,true
+modified_starch,Modifiye nişasta,,Kıvam artırıcı,Kıvam ve doku sağlamak için işlenmiş nişasta.,Curated_Dict,true

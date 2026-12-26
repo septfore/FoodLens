@@ -75,6 +75,7 @@ CATEGORY_PARENTS: dict[str, tuple[str, ...]] = {
     "en:wafers": ("en:biscuits",),
     "en:potato-chips": ("en:chips", "en:salty-snacks"),
     "en:corn-chips": ("en:chips", "en:salty-snacks"),
+    "en:chips": ("en:potato-chips", "en:salty-snacks"),
     "en:protein-bars": ("en:cereal-bars",),
     "en:ketchup": ("en:sauces",),
     "en:mayonnaises": ("en:sauces",),
@@ -108,11 +109,16 @@ class DetectedCategory:
     matched_by: str = "name"
 
 
-# Öncelik sırasıyla ürün adı kalıpları (spesifikten genele!)
+# Öncelik sırasıyla ürün adı kalıpları:
+# 1) Spesifik sürülebilir kremalar/ezmeler
+# 2) Ürün formatı belirten ana türler (cips, kraker, bisküvi, gofret, kek, makarna, dondurma vb.)
+#    — Türkçede aroma sıfatı başta, asıl ürün adı sonda geldiği için ("Yoğurt ve Soğan Aromalı Cips",
+#    "Peynirli Kraker", "Ballı Bisküvi") bu grup süt/yoğurt/peynir/bal/çikolata kurallarından ÖNCE gelmelidir!
+# 3) Süt ürünleri, bal ve çikolata tabletleri
 _NAME_RULES: tuple[
     tuple[re.Pattern[str], str, NutritionBasis | None], ...
 ] = (
-    # Sürülebilir kremalar & ezmeler (çikolata/fındık kelimesi geçmeden ÖNCE yakalanmalı!)
+    # 1. Sürülebilir kremalar & ezmeler
     (
         re.compile(r"\b(?:yer\s+fistig\w*|peanut)\b.*\b(?:ezme\w*|krema\w*|butter|spread)\b|\bfistik\s+ezme\w*\b"),
         "en:peanut-butters",
@@ -135,8 +141,26 @@ _NAME_RULES: tuple[
     ),
     (re.compile(r"\btahin\b|\btahini\b"), "en:tahini", "per_100g"),
     (re.compile(r"\brecel\b|\bmarmelat\b|\bjam\b"), "en:jams", "per_100g"),
-    (re.compile(r"\b(?:cicek|cam|suzme)\s+bali?\b|\bhoney\b"), "en:honeys", "per_100g"),
-    # Süt ve süt ürünleri
+    # 2. Ürün formatı belirten ana türler (aroma sıfatlarından ÖNCE!)
+    (re.compile(r"\bpatates\s+cips\w*\b|\bpotato\s+chips?\b"), "en:potato-chips", "per_100g"),
+    (re.compile(r"\bmisir\s+cips\w*\b|\bcorn\s+chips?\b|\btortilla\b"), "en:corn-chips", "per_100g"),
+    (re.compile(r"\bcips\w*\b|\bchips?\b"), "en:chips", "per_100g"),
+    (re.compile(r"\bprotein\s+bar\b"), "en:protein-bars", "per_100g"),
+    (re.compile(r"\b(?:granola|musli|tahil|yulaf)\s+bar\b"), "en:cereal-bars", "per_100g"),
+    (re.compile(r"\bgofret\w*\b|\bwafer\w*\b"), "en:wafers", "per_100g"),
+    (re.compile(r"\bbiskuvi\w*\b|\bkurabiye\w*\b|\bcookie\w*\b|\bbiscuit\w*\b|\bbiskrem\b"), "en:biscuits", "per_100g"),
+    (re.compile(r"\bkek\b|\bcake\b|\bmuffin\b|\bbrowni\w*\b"), "en:cakes", "per_100g"),
+    (re.compile(r"\bkraker\w*\b|\bgrissini\b|\betimek\b|\bgaleta\b|\bpatlag\w*\b|\bcracker\w*\b"), "en:crackers", "per_100g"),
+    (re.compile(r"\bekmek\w*\b|\btost\b|\blavas\b|\bbread\b"), "en:breads", "per_100g"),
+    (re.compile(r"\bgranola\b|\bmusli\b|\byulaf\s+ezmesi\b|\bgevrek\b|\bcereal\b"), "en:breakfast-cereals", "per_100g"),
+    (re.compile(r"\bmakarna\b|\bspagetti\b|\bpasta\b|\bnoodle\b"), "en:pastas", "per_100g"),
+    (re.compile(r"\bdondurma\b|\bice\s+cream\b"), "en:ice-creams", "per_100g"),
+    (re.compile(r"\bmeyve\s+suyu\b|\bnektar\w*\b|\bjuice\b"), "en:fruit-juices", "per_100ml"),
+    (re.compile(r"\bsoguk\s+cay\b|\bice\s*tea\b|\biced\s+tea\b"), "en:iced-teas", "per_100ml"),
+    (re.compile(r"\bkola\b|\bgazoz\b|\bsoda\b|\bcola\b"), "en:sodas", "per_100ml"),
+    (re.compile(r"\bketcap\b|\bketchup\b"), "en:ketchup", "per_100g"),
+    (re.compile(r"\bmayonez\b|\bmayonnaise\b"), "en:mayonnaises", "per_100g"),
+    # 3. Süt ve süt ürünleri, bal
     (
         re.compile(r"\b(?:kakaolu|cikolatali|chocolate)\s+sut\b|\bsut\b.*\b(?:kakaolu|cikolatali)\b"),
         "en:chocolate-milks",
@@ -152,30 +176,11 @@ _NAME_RULES: tuple[
     (re.compile(r"\bayran\b"), "en:ayran", "per_100ml"),
     (re.compile(r"\bpeynir\w*\b|\blabne\b|\bkasar\b|\bcheese\b"), "en:cheeses", "per_100g"),
     (re.compile(r"\b(?:uht|pastorize|gunluk|laktozsuz|yarim\s+yagli|tam\s+yagli|light)?\s*sut\b|\bmilk\b"), "en:milks", "per_100ml"),
-    # Çikolata & barlar
-    (re.compile(r"\bprotein\s+bar\b"), "en:protein-bars", "per_100g"),
-    (re.compile(r"\b(?:granola|musli|tahil|yulaf)\s+bar\b"), "en:cereal-bars", "per_100g"),
+    (re.compile(r"\b(?:cicek|cam|suzme)\s+bali?\b|\bhoney\b"), "en:honeys", "per_100g"),
+    # 4. Çikolata tabletleri ve kakao barları
     (re.compile(r"\bbitter\b|\bdark\s+chocolate\b"), "en:dark-chocolates", "per_100g"),
     (re.compile(r"\bsutlu\s+cikolata\b|\bmilk\s+chocolate\b"), "en:milk-chocolates", "per_100g"),
     (re.compile(r"\bcikolata\w*\b|\bchocolate\w*\b"), "en:chocolates", "per_100g"),
-    # Bisküvi, gofret, kraker, ekmek, cips
-    (re.compile(r"\bgofret\w*\b|\bwafer\w*\b"), "en:wafers", "per_100g"),
-    (re.compile(r"\bbiskuvi\w*\b|\bkurabiye\w*\b|\bcookie\w*\b|\bbiscuit\w*\b|\bbiskrem\b"), "en:biscuits", "per_100g"),
-    (re.compile(r"\bkek\b|\bcake\b|\bmuffin\b|\bbrowni\w*\b"), "en:cakes", "per_100g"),
-    (re.compile(r"\bkraker\w*\b|\bgrissini\b|\betimek\b|\bgaleta\b|\bpatlag\w*\b|\bcracker\w*\b"), "en:crackers", "per_100g"),
-    (re.compile(r"\bekmek\w*\b|\btost\b|\blavas\b|\bbread\b"), "en:breads", "per_100g"),
-    (re.compile(r"\bpatates\s+cips\w*\b|\bpotato\s+chips?\b"), "en:potato-chips", "per_100g"),
-    (re.compile(r"\bmisir\s+cips\w*\b|\bcorn\s+chips?\b|\btortilla\b"), "en:corn-chips", "per_100g"),
-    (re.compile(r"\bcips\w*\b|\bchips?\b"), "en:chips", "per_100g"),
-    (re.compile(r"\bgranola\b|\bmusli\b|\byulaf\s+ezmesi\b|\bgevrek\b|\bcereal\b"), "en:breakfast-cereals", "per_100g"),
-    (re.compile(r"\bmakarna\b|\bspagetti\b|\bpasta\b|\bnoodle\b"), "en:pastas", "per_100g"),
-    # İçecekler, soslar, dondurma
-    (re.compile(r"\bmeyve\s+suyu\b|\bnektar\w*\b|\bjuice\b"), "en:fruit-juices", "per_100ml"),
-    (re.compile(r"\bsoguk\s+cay\b|\bice\s*tea\b|\biced\s+tea\b"), "en:iced-teas", "per_100ml"),
-    (re.compile(r"\bkola\b|\bgazoz\b|\bsoda\b|\bcola\b"), "en:sodas", "per_100ml"),
-    (re.compile(r"\bketcap\b|\bketchup\b"), "en:ketchup", "per_100g"),
-    (re.compile(r"\bmayonez\b|\bmayonnaise\b"), "en:mayonnaises", "per_100g"),
-    (re.compile(r"\bdondurma\b|\bice\s+cream\b"), "en:ice-creams", "per_100g"),
 )
 
 
@@ -246,19 +251,26 @@ def detect_product_category(
 ) -> DetectedCategory | None:
     """Ürün adı ve baskın ilk içeriklerden ürün türünü deterministik tespit eder."""
     norm_name = normalize_for_match(product_name or "")
+    norm_ing = normalize_for_match(ingredients_text or "")
+    parts = [p.strip() for p in re.split(r"[,;]", norm_ing) if p.strip()] if norm_ing else []
+    first_item = parts[0] if parts else ""
+
     if norm_name:
         for pattern, tag, basis in _NAME_RULES:
             if pattern.search(norm_name):
+                # Genel "cips" adı geldiyse ilk bileşene göre patates / mısır cipsine daralt
+                if tag == "en:chips" and first_item:
+                    if "patates" in first_item or "potato" in first_item:
+                        return _build_detected("en:potato-chips", basis="per_100g", matched_by="name")
+                    if "misir" in first_item or "corn" in first_item or "maize" in first_item:
+                        return _build_detected("en:corn-chips", basis="per_100g", matched_by="name")
                 return _build_detected(tag, basis=basis, matched_by="name")
 
-    norm_ing = normalize_for_match(ingredients_text or "")
     if not norm_ing:
         return None
 
     # İçerik listesinde baskın ilk 3 bileşene bak (etikette ağırlık sırasındadır)
-    parts = [p.strip() for p in re.split(r"[,;]", norm_ing) if p.strip()]
     head_text = " ".join(parts[:3])
-    first_item = parts[0] if parts else ""
 
     if "yer fistig" in first_item or "peanut" in first_item:
         return _build_detected("en:peanut-butters", basis="per_100g", matched_by="ingredients")

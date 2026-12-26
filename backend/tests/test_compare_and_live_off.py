@@ -442,6 +442,70 @@ def test_auto_category_detector_identifies_peanut_spread_and_blocks_family_leak(
     assert an_resp.json()["category_tag"] == "en:peanut-butters"
 
 
+def test_flavored_chips_and_snacks_do_not_misclassify_as_yogurt_cheese_or_honey() -> None:
+    """'Yoğurt ve Soğan Aromalı Cips' yoğurt değil cips/patates cipsi olarak sınıflandırılmalıdır."""
+    chips_with_potato = detect_product_category(
+        product_name="Yoğurt ve Soğan Aromalı Cips",
+        ingredients_text="Kurutulmuş patates, ayçiçek yağı, mısır unu, yoğurt tozu, soğan tozu, maltodekstrin, laktik asit, silikon dioksit.",
+    )
+    assert chips_with_potato is not None
+    assert chips_with_potato.category_tag == "en:potato-chips"
+    assert chips_with_potato.label_tr == "Patates Cipsi"
+    assert "en:chips" in chips_with_potato.fallback_tags
+    assert "en:salty-snacks" in chips_with_potato.fallback_tags
+
+    chips_name_only = detect_product_category(
+        product_name="Yoğurt ve Soğan Aromalı Cips",
+        ingredients_text=None,
+    )
+    assert chips_name_only is not None
+    assert chips_name_only.category_tag == "en:chips"
+    assert "en:potato-chips" in chips_name_only.fallback_tags
+
+    cheddar_corn = detect_product_category(
+        product_name="Cheddar Peynirli Mısır Cipsi",
+        ingredients_text="Mısır, ayçiçek yağı, peynir tozu.",
+    )
+    assert cheddar_corn is not None
+    assert cheddar_corn.category_tag == "en:corn-chips"
+
+    cheese_cracker = detect_product_category(
+        product_name="Peynirli Kraker",
+        ingredients_text="Buğday unu, peynir tozu.",
+    )
+    assert cheese_cracker is not None
+    assert cheese_cracker.category_tag == "en:crackers"
+
+    honey_biscuit = detect_product_category(
+        product_name="Çiçek Ballı Bisküvi",
+        ingredients_text="Buğday unu, bal.",
+    )
+    assert honey_biscuit is not None
+    assert honey_biscuit.category_tag == "en:biscuits"
+
+    choco_wafer = detect_product_category(
+        product_name="Sütlü Çikolatalı Gofret",
+        ingredients_text="Buğday unu, şeker, sütlü çikolata.",
+    )
+    assert choco_wafer is not None
+    assert choco_wafer.category_tag == "en:wafers"
+
+    # Gerçek yoğurt ve süt ürünleri hâlâ doğru eşleşmeli
+    real_yogurt = detect_product_category(
+        product_name="Süzme Yoğurt",
+        ingredients_text="Pastörize inek sütü, yoğurt kültürü.",
+    )
+    assert real_yogurt is not None
+    assert real_yogurt.category_tag == "en:yogurts"
+
+    choco_milk = detect_product_category(
+        product_name="Kakaolu Süt",
+        ingredients_text="Pastörize inek sütü, şeker, kakao.",
+    )
+    assert choco_milk is not None
+    assert choco_milk.category_tag == "en:chocolate-milks"
+
+
 def test_barkodsuz_alternatives_auto_detects_and_expands_narrow_to_broad_off() -> None:
     """Barkodsuz yer fıstığı ezmesi için kategori sormadan önce dar, sonra üst dalda OFF arar; bisküvi getirmez."""
     searched_slugs: list[str] = []
