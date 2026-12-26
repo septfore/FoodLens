@@ -34,6 +34,7 @@ from app.services.ai_validator import (
     merge_ai_into_evaluation,
     validate_gemini_output,
 )
+from app.services.category_detector import detect_product_category
 from app.services.dictionary_loader import (
     RULES_VERSION,
     IngredientDictionary,
@@ -307,12 +308,17 @@ async def create_analysis(
         )
     )
 
+    detected_cat = detect_product_category(
+        product_name=product_name,
+        ingredients_text=body.ingredients_text,
+    )
+
     return _to_response(
         analysis_id=analysis_id,
         product_name=product_name,
         brand=None,
         barcode=body.barcode.strip() if body.barcode and body.barcode.strip() else None,
-        category_tag=None,
+        category_tag=detected_cat.category_tag if detected_cat else None,
         product_group_key=None,
         input_type=body.input_type,
         evaluation=evaluation,

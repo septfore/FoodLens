@@ -162,7 +162,7 @@ class HomeScreen extends StatelessWidget {
             icon: Icons.compare_arrows,
             title: '2 Ürünü Yan Yana Karşılaştır',
             subtitle:
-                'Herhangi iki ürünü barkod veya geçmişten seçip besin ve içerik farklarını kıyaslayın',
+                'Herhangi iki ürünü barkod, etiket fotoğrafı veya geçmişten seçip besin ve içerik farklarını kıyaslayın',
             onTap: () => Navigator.of(context).pushNamed(AppRoutes.compare),
           ),
           const SizedBox(height: 10),

@@ -10,6 +10,19 @@ enum OcrSource {
   gallery,
 }
 
+/// Kamera veya galeriden seçilen ham etiket fotoğrafı (kırpma / Vision OCR için).
+class PickedLabelPhoto {
+  const PickedLabelPhoto({
+    required this.bytes,
+    required this.source,
+    this.mimeType = 'image/jpeg',
+  });
+
+  final Uint8List bytes;
+  final OcrSource source;
+  final String mimeType;
+}
+
 /// OCR işlemi başarıyla tamamlandığında ekrana döndürülen sonuç modeli.
 class OcrCaptureResult {
   const OcrCaptureResult({
@@ -38,11 +51,19 @@ class OcrException implements Exception {
   String toString() => message;
 }
 
-/// Cihaz içi OCR servisi için soyut arayüz (testlerde kolayca sahte sürümü
-/// verilebilir).
+/// Cihaz içi OCR ve etiket fotoğrafı yakalama servisi soyut arayüzü.
 abstract class OcrService {
   /// Mevcut cihazda (Android/iOS) ML Kit OCR destekleniyor mu?
   bool get isSupported;
+
+  /// Kamera veya galeriden görsel seçip kırpmaya hazır ham byte dizisi döner.
+  Future<PickedLabelPhoto?> pickPhoto(OcrSource source);
+
+  /// Kırpılmış görsel byte dizisini cihaz içi ML Kit ile metne çevirir.
+  Future<OcrCaptureResult> recognizeBytes(
+    Uint8List imageBytes, {
+    required OcrSource source,
+  });
 
   /// Kamera veya galeriden görsel seçip cihaz içinde metne çevirir.
   ///
@@ -66,6 +87,79 @@ class MlKitOcrService implements OcrService {
 
   @override
   bool get isSupported => _engine.isSupported;
+
+  @override
+  Future<PickedLabelPhoto?> pickPhoto(OcrSource source) async {
+    XFile? picked;
+    try {
+      picked = await _picker.pickImage(
+        source: source == OcrSource.camera
+            ? ImageSource.camera
+            : ImageSource.gallery,
+        maxWidth: 2200,
+        maxHeight: 2200,
+        imageQuality: 92,
+        requestFullMetadata: false,
+      );
+    } on PlatformException catch (e) {
+      throw OcrException(_friendlyPickerError(e, source));
+    } catch (_) {
+      throw const OcrException(
+        'Görsel seçilirken beklenmeyen bir sorun oluştu. Lütfen tekrar deneyin.',
+      );
+    }
+
+    if (picked == null) return null;
+
+    try {
+      final bytes = await picked.readAsBytes();
+      final lowerPath = picked.path.toLowerCase();
+      final mime = lowerPath.endsWith('.png')
+          ? 'image/png'
+          : lowerPath.endsWith('.webp')
+          ? 'image/webp'
+          : 'image/jpeg';
+      return PickedLabelPhoto(bytes: bytes, source: source, mimeType: mime);
+    } catch (_) {
+      throw const OcrException(
+        'Seçilen görsel okunamadı. Lütfen başka bir fotoğraf deneyin.',
+      );
+    }
+  }
+
+  @override
+  Future<OcrCaptureResult> recognizeBytes(
+    Uint8List imageBytes, {
+    required OcrSource source,
+  }) async {
+    if (!isSupported) {
+      throw const OcrException(
+        'Cihaz içi OCR yalnızca Android/iOS cihazlarda çalışır.',
+      );
+    }
+    try {
+      final rawText = await _engine.recognizeTextFromBytes(imageBytes);
+      final cleaned = OcrTextCleaner.clean(rawText);
+      return OcrCaptureResult(
+        source: source,
+        cleaned: cleaned,
+        previewBytes: imageBytes,
+      );
+    } on UnsupportedError {
+      throw const OcrException(
+        'Bu platformda cihaz içi ML Kit OCR desteklenmiyor.',
+      );
+    } on PlatformException {
+      throw const OcrException(
+        'Etiket metni okunamadı. Fotoğrafın net ve iyi aydınlatılmış olduğundan '
+        'emin olup tekrar deneyin.',
+      );
+    } catch (_) {
+      throw const OcrException(
+        'Metin tanıma sırasında beklenmeyen bir hata oluştu.',
+      );
+    }
+  }
 
   @override
   Future<OcrCaptureResult?> captureAndRecognize(OcrSource source) async {

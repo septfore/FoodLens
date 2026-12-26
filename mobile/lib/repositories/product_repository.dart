@@ -110,11 +110,12 @@ class ProductRepository {
     return AlternativesComparison.fromJson(json);
   }
 
-  /// Barkodsuz etiket/manuel analizler veya doğrudan seçilen marka grubu/kategori
-  /// için filtrelenmiş karşılaştırma sonuçlarını getirir (`POST /v1/alternatives`).
+  /// Barkodsuz etiket/manuel analizler için otomatik tespit edilen veya verilen
+  /// kategori/ürün grubunda filtrelenmiş benzer ürünleri getirir (`POST /v1/alternatives`).
   Future<AlternativesComparison> fetchAlternativesByCategory({
     String? categoryTag,
     String? productGroupKey,
+    String? targetName,
     required List<UserRestriction> restrictions,
     NutritionBasis? comparisonBasis,
     NutritionInfo? targetNutrition,
@@ -128,6 +129,7 @@ class ProductRepository {
       NutritionBasis.per100ml => 'per_100ml',
       _ => null,
     };
+    final trimmedName = targetName?.trim();
     final json = await _apiClient.postJson(
       '/v1/alternatives?limit=$limit',
       body: {
@@ -135,6 +137,8 @@ class ProductRepository {
           'category_tag': categoryTag,
         if (productGroupKey != null && productGroupKey.isNotEmpty)
           'product_group_key': productGroupKey,
+        if (trimmedName != null && trimmedName.isNotEmpty)
+          'target_name': trimmedName,
         'comparison_basis': ?basisApi,
         if (targetNutrition != null) 'target_nutrition': targetNutrition.toJson(),
         if (targetIngredientsText != null &&

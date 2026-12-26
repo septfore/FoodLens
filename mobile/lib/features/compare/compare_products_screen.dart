@@ -11,7 +11,9 @@ import '../../core/widgets/status_banner.dart';
 import '../../models/analysis_result.dart';
 import '../../models/compare_result.dart';
 import '../../models/enums.dart';
+import '../../repositories/ocr_repository.dart';
 import '../../repositories/product_repository.dart';
+import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
 import '../scan/barcode_camera_view.dart';
@@ -49,6 +51,7 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
   final _barcodeControllerB = TextEditingController();
 
   bool _isComparing = false;
+  bool _isExtractingPhoto = false;
   bool _showPerPack = false;
   String? _errorMessage;
   DirectComparisonResult? _result;
@@ -132,6 +135,124 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
     if (_effectiveItem(_productA, _barcodeControllerA) != null &&
         _effectiveItem(_productB, _barcodeControllerB) != null) {
       await _runCompare();
+    }
+  }
+
+  Future<void> _captureLabelPhotoForSlot({required bool isSlotA}) async {
+    if (_isComparing || _isExtractingPhoto) return;
+
+    final source = await showModalBottomSheet<OcrSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(
+                'Fotoğraf Çek (${isSlotA ? 'Ürün A' : 'Ürün B'})',
+              ),
+              subtitle: const Text(
+                'İçindekiler ve besin tablosu otomatik okunur',
+              ),
+              onTap: () => Navigator.of(sheetCtx).pop(OcrSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Galeriden Seç'),
+              onTap: () => Navigator.of(sheetCtx).pop(OcrSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || source == null) return;
+
+    setState(() {
+      _isExtractingPhoto = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final ocrService = context.read<OcrService>();
+      final ocrRepo = context.read<OcrRepository>();
+      final picked = await ocrService.pickPhoto(source);
+      if (!mounted || picked == null) return;
+
+      CompareItemInput? extractedItem;
+      try {
+        final vision = await ocrRepo.extractLabel(
+          imageBytes: picked.bytes,
+          mimeType: picked.mimeType,
+          mode: 'full_label',
+        );
+        if (vision.hasIngredients) {
+          extractedItem = vision.toCompareItemInput(
+            fallbackName: isSlotA ? 'Ürün A (Fotoğraf)' : 'Ürün B (Fotoğraf)',
+          );
+        }
+      } on ApiException {
+        if (ocrService.isSupported) {
+          final fallback = await ocrService.recognizeBytes(
+            picked.bytes,
+            source: source,
+          );
+          if (fallback.hasReadableText) {
+            extractedItem = CompareItemInput(
+              name:
+                  fallback.cleaned.suggestedProductName ??
+                  (isSlotA ? 'Ürün A (Fotoğraf)' : 'Ürün B (Fotoğraf)'),
+              ingredientsText: fallback.cleaned.suggestedText,
+              sourceLabelTr: 'Etiket Fotoğrafı',
+            );
+          }
+        }
+      }
+
+      if (!mounted) return;
+      if (extractedItem == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Fotoğraftan okunabilir içerik metni çıkarılamadı. '
+              'Lütfen etiketi daha yakın ve net çekip tekrar deneyin.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        if (isSlotA) {
+          _productA = extractedItem;
+          _barcodeControllerA.clear();
+        } else {
+          _productB = extractedItem;
+          _barcodeControllerB.clear();
+        }
+      });
+
+      if (_effectiveItem(_productA, _barcodeControllerA) != null &&
+          _effectiveItem(_productB, _barcodeControllerB) != null) {
+        await _runCompare();
+      }
+    } on OcrException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Etiket fotoğrafı okunurken beklenmeyen bir hata oluştu.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExtractingPhoto = false);
+      }
     }
   }
 
@@ -289,7 +410,7 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
         children: [
           Text(
             'Sabit bir kategoriye bağlı kalmadan elindeki herhangi iki ürünü '
-            '(barkod, kamera veya geçmişteki etiket analizleri) profilindeki '
+            '(barkod, etiket fotoğrafı veya geçmiş) profilindeki '
             '$restrictionCount kısıtlamayla yan yana kıyasla.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -301,13 +422,14 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
             slotTitle: 'Ürün A',
             selected: _productA,
             barcodeController: _barcodeControllerA,
-            enabled: !_isComparing,
+            enabled: !_isComparing && !_isExtractingPhoto,
             onClear: () => setState(() {
               _productA = null;
               _barcodeControllerA.clear();
               _result = null;
             }),
             onScanCamera: () => _scanBarcodeForSlot(isSlotA: true),
+            onScanPhoto: () => _captureLabelPhotoForSlot(isSlotA: true),
             onPickHistory: () => _pickFromHistory(isSlotA: true),
             onBarcodeChanged: () {
               if (_productA != null) {
@@ -321,13 +443,14 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
             slotTitle: 'Ürün B',
             selected: _productB,
             barcodeController: _barcodeControllerB,
-            enabled: !_isComparing,
+            enabled: !_isComparing && !_isExtractingPhoto,
             onClear: () => setState(() {
               _productB = null;
               _barcodeControllerB.clear();
               _result = null;
             }),
             onScanCamera: () => _scanBarcodeForSlot(isSlotA: false),
+            onScanPhoto: () => _captureLabelPhotoForSlot(isSlotA: false),
             onPickHistory: () => _pickFromHistory(isSlotA: false),
             onBarcodeChanged: () {
               if (_productB != null) {
@@ -340,8 +463,10 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _isComparing ? null : _runCompare,
-              icon: _isComparing
+              onPressed: (_isComparing || _isExtractingPhoto)
+                  ? null
+                  : _runCompare,
+              icon: (_isComparing || _isExtractingPhoto)
                   ? const SizedBox(
                       width: 18,
                       height: 18,
@@ -349,7 +474,11 @@ class _CompareProductsScreenState extends State<CompareProductsScreen> {
                     )
                   : const Icon(Icons.compare_arrows),
               label: Text(
-                _isComparing ? 'Karşılaştırılıyor...' : 'Yan Yana Karşılaştır',
+                _isExtractingPhoto
+                    ? 'Etiket fotoğrafı okunuyor...'
+                    : _isComparing
+                    ? 'Karşılaştırılıyor...'
+                    : 'Yan Yana Karşılaştır',
               ),
             ),
           ),
@@ -738,6 +867,7 @@ class _SlotCard extends StatelessWidget {
     required this.enabled,
     required this.onClear,
     required this.onScanCamera,
+    required this.onScanPhoto,
     required this.onPickHistory,
     required this.onBarcodeChanged,
   });
@@ -748,6 +878,7 @@ class _SlotCard extends StatelessWidget {
   final bool enabled;
   final VoidCallback onClear;
   final VoidCallback onScanCamera;
+  final VoidCallback onScanPhoto;
   final VoidCallback onPickHistory;
   final VoidCallback onBarcodeChanged;
 
@@ -774,13 +905,30 @@ class _SlotCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
                   onPressed: enabled ? onScanCamera : null,
-                  icon: const Icon(Icons.qr_code_scanner, size: 17),
-                  label: const Text('Tara'),
+                  icon: const Icon(Icons.qr_code_scanner, size: 16),
+                  label: const Text('Barkod'),
                 ),
                 TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  onPressed: enabled ? onScanPhoto : null,
+                  icon: const Icon(Icons.document_scanner_outlined, size: 16),
+                  label: const Text('Fotoğraf'),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
                   onPressed: enabled ? onPickHistory : null,
-                  icon: const Icon(Icons.history, size: 17),
+                  icon: const Icon(Icons.history, size: 16),
                   label: const Text('Geçmiş'),
                 ),
               ],

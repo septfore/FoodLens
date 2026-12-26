@@ -18,6 +18,10 @@ from app.services.alternatives import (
     find_alternatives,
     resolve_product_comparison_basis,
 )
+from app.services.category_detector import (
+    detect_product_category,
+    fallback_tags_for_category,
+)
 from app.services.dictionary_loader import (
     IngredientDictionary,
     get_ingredient_dictionary,
@@ -143,32 +147,51 @@ async def post_category_alternatives(
             limit=limit,
         )
 
-    if not body.category_tag:
+    effective_category = body.category_tag
+    effective_basis = body.comparison_basis
+    fallback_tags: list[str] = []
+
+    if not effective_category:
+        detected = detect_product_category(
+            product_name=body.target_name,
+            ingredients_text=body.target_ingredients_text,
+        )
+        if detected is not None:
+            effective_category = detected.category_tag
+            fallback_tags = list(detected.fallback_tags)
+            if effective_basis is None:
+                effective_basis = detected.inferred_basis
+    else:
+        fallback_tags = fallback_tags_for_category(effective_category)
+
+    if not effective_category:
         raise AppError(
             status_code=400,
             code="CATEGORY_OR_GROUP_REQUIRED",
-            message="Karşılaştırma için kategori etiketi veya ürün grubu anahtarı gereklidir.",
+            message="Ürünün kategorisi belirlenemedi; benzer ürün araması için barkod veya açıklayıcı ürün adı gereklidir.",
         )
 
-    candidates = await product_store.list_candidates_for_category(body.category_tag)
+    candidates = await product_store.list_candidates_for_category(effective_category)
     candidates = await _enrich_category_candidates_from_off(
-        category_tag=body.category_tag,
+        category_tag=effective_category,
+        fallback_tags=fallback_tags,
         candidates=candidates,
         exclude_barcode=body.exclude_barcode,
-        comparison_basis=body.comparison_basis,
+        comparison_basis=effective_basis,
         off_client=off_client,
         product_store=product_store,
     )
     return find_alternatives(
-        category_tag=body.category_tag,
+        category_tag=effective_category,
         candidates=candidates,
         restrictions=body.restrictions,
         dictionary=dictionary,
         comparison_mode="category",
         sort_by=body.sort_by,
         target_barcode=body.exclude_barcode,
+        target_name=body.target_name,
         target_ingredients_text=body.target_ingredients_text,
-        comparison_basis=body.comparison_basis,
+        comparison_basis=effective_basis,
         target_nutrition=body.target_nutrition,
         limit=limit,
     )
@@ -208,6 +231,21 @@ async def _compute_barcode_alternatives(
     comparison_mode: ComparisonMode = "category"
     product_group: ProductGroupOut | None = None
     category_tag = explicit_category or target.category_tag
+    fallback_tags: list[str] = []
+
+    if not category_tag:
+        detected = detect_product_category(
+            product_name=target.name,
+            ingredients_text=target.ingredients_text,
+        )
+        if detected is not None:
+            category_tag = detected.category_tag
+            fallback_tags = list(detected.fallback_tags)
+    else:
+        for tag in [*target.category_tags, *fallback_tags_for_category(category_tag)]:
+            if tag != category_tag and tag not in fallback_tags:
+                fallback_tags.append(tag)
+
     candidates = []
 
     # 2 Kademeli Eşleştirme: önce aynı ürün grubu (marka bazlı), yoksa genel kategori
@@ -233,6 +271,7 @@ async def _compute_barcode_alternatives(
         candidates = await product_store.list_candidates_for_category(category_tag)
         candidates = await _enrich_category_candidates_from_off(
             category_tag=category_tag,
+            fallback_tags=fallback_tags,
             candidates=candidates,
             exclude_barcode=target.barcode,
             comparison_basis=comparison_basis,
@@ -263,37 +302,114 @@ async def _compute_barcode_alternatives(
 async def _enrich_category_candidates_from_off(
     *,
     category_tag: str | None,
+    fallback_tags: list[str] | None = None,
     candidates: list,
     exclude_barcode: str | None,
     comparison_basis: str | None,
     off_client: OpenFoodFactsClient,
     product_store: ProductCatalogStore,
     min_existing_candidates: int = 3,
+    max_search_tags: int = 2,
 ) -> list:
-    """Supabase/yerel aynı-birimli aday havuzu zayıfsa (< 3) canlı OFF Türkiye'den çeker."""
+    """Supabase/yerel aynı-birimli aday havuzu zayıfsa (< 3) kademeli OFF araması yapar.
+
+    Akış:
+    1. Dar kategori + Türkiye (`sort_by=unique_scans_n`, tamamlanmış veriler)
+       - Zaman aşımına düşerse kullanıcıyı bekletmeden arka planda sessiz ısıtma
+         (`schedule_category_warmup`) başlatır ve eldeki adaylarla döner.
+    2. Dar kategori Türkiye'de 0 tam ürün döndüyse aynı dar kategoriyi ülke
+       filtresiz (global) dener (etiketi eksik TR/uluslararası markalar için).
+    3. Hâlâ < 3 aday varsa bir üst benzer kategori dalını (Türkiye) dener.
+    """
     if not category_tag:
         return candidates
 
-    other_count = sum(
-        1
-        for c in candidates
-        if (not exclude_barcode or c.barcode != exclude_barcode)
-        and (
-            comparison_basis is None
-            or resolve_product_comparison_basis(c) == comparison_basis
+    def _matching_count(items: list) -> int:
+        return sum(
+            1
+            for c in items
+            if (not exclude_barcode or c.barcode != exclude_barcode)
+            and (
+                comparison_basis is None
+                or resolve_product_comparison_basis(c) == comparison_basis
+            )
         )
-    )
-    if other_count >= min_existing_candidates:
-        return candidates
 
-    off_items = await off_client.search_by_category(category_tag, limit=12)
-    if not off_items:
+    if _matching_count(candidates) >= min_existing_candidates:
         return candidates
-
-    await product_store.cache_off_products(off_items)
 
     merged_by_barcode = {c.barcode: c for c in candidates}
-    for item in off_items:
-        if item.barcode not in merged_by_barcode:
-            merged_by_barcode[item.barcode] = item
+
+    async def _merge_and_cache(items: list) -> None:
+        if not items:
+            return
+        await product_store.cache_off_products(items)
+        for item in items:
+            if item.barcode not in merged_by_barcode:
+                merged_by_barcode[item.barcode] = item
+
+    # 1) Birincil: dar kategori + Türkiye
+    primary_res = await off_client.search_by_category_detailed(
+        category_tag,
+        limit=12,
+        country="turkey",
+    )
+    await _merge_and_cache(primary_res.products)
+
+    if primary_res.status == "timeout":
+        off_client.schedule_category_warmup(
+            category_tag,
+            product_store=product_store,
+        )
+        return list(merged_by_barcode.values())
+
+    if primary_res.status == "rate_limited":
+        return list(merged_by_barcode.values())
+
+    if _matching_count(list(merged_by_barcode.values())) >= min_existing_candidates:
+        return list(merged_by_barcode.values())
+
+    # 2) Türkiye dar kategorisinde hiç tam ürün dönmediyse önce aynı dar kategoride
+    #    ülke filtresiz (global) ara — böylece ürün türünden sapmadan aday bulunur.
+    if not primary_res.products and primary_res.status in ("ok", "cached"):
+        global_res = await off_client.search_by_category_detailed(
+            category_tag,
+            limit=12,
+            country="",
+        )
+        await _merge_and_cache(global_res.products)
+
+        if global_res.status == "timeout":
+            off_client.schedule_category_warmup(
+                category_tag,
+                product_store=product_store,
+            )
+            return list(merged_by_barcode.values())
+
+        if global_res.status == "rate_limited":
+            return list(merged_by_barcode.values())
+
+        if _matching_count(list(merged_by_barcode.values())) >= min_existing_candidates:
+            return list(merged_by_barcode.values())
+
+    # 3) Hâlâ < 3 aday varsa bir üst benzer kategori dalını (Türkiye) dene
+    extra_tags: list[str] = []
+    for fb in fallback_tags or ():
+        if fb and fb != category_tag and fb not in extra_tags:
+            extra_tags.append(fb)
+        if len(extra_tags) >= max(0, max_search_tags - 1):
+            break
+
+    for tag in extra_tags:
+        fb_res = await off_client.search_by_category_detailed(
+            tag,
+            limit=12,
+            country="turkey",
+        )
+        await _merge_and_cache(fb_res.products)
+        if fb_res.status in ("timeout", "rate_limited"):
+            break
+        if _matching_count(list(merged_by_barcode.values())) >= min_existing_candidates:
+            break
+
     return list(merged_by_barcode.values())

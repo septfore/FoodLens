@@ -31,9 +31,11 @@ class Settings(BaseSettings):
     off_max_requests_per_minute: int = 12
     # Dinamik OFF kategori araması (Supabase'te yeterli aday yoksa devreye girer)
     off_live_category_search_enabled: bool = True
-    off_search_timeout_seconds: float = 6.0
+    off_search_timeout_seconds: float = 10.0
     off_search_cache_ttl_seconds: int = 1800
     off_search_max_requests_per_minute: int = 8
+    off_background_warmup_enabled: bool = True
+    off_background_warmup_timeout_seconds: float = 20.0
 
     # Supabase ayarları (yalnızca .env'den okunur)
     supabase_url: str = ""

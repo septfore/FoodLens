@@ -28,6 +28,7 @@ from app.schemas.alternative import (
 )
 from app.schemas.product import NutritionBasis, NutritionFactsItem, ProductResponse
 from app.schemas.restriction import UserRestrictionInput
+from app.services.category_detector import category_label_tr as _lookup_category_label_tr
 from app.services.dictionary_loader import IngredientDictionary
 from app.services.ingredient_diff import (
     compute_ingredient_diff,
@@ -240,10 +241,13 @@ def _build_sort_key(
 def _category_label_tr(category_tag: str | None) -> str | None:
     if not category_tag:
         return None
+    direct = _lookup_category_label_tr(category_tag)
+    if direct and direct != category_tag.removeprefix("en:").replace("-", " ").title():
+        return direct
     family = resolve_category_family(category_tag)
     if family and family in _CATEGORY_LABELS:
         return _CATEGORY_LABELS[family]
-    return category_tag.removeprefix("en:").replace("-", " ").title()
+    return direct
 
 
 def find_alternatives(

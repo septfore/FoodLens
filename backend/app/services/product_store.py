@@ -109,11 +109,11 @@ STANDARD_PRODUCT_GROUPS: list[ProductGroupOut] = [
 _CATEGORY_FAMILY_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
     (
         "en:biscuits",
-        ("biscuit", "cookie", "wafer", "gofret", "biskuvi", "kurabiye", "cracker"),
+        ("biscuit", "cookie", "wafer", "gofret", "biskuvi", "kurabiye"),
     ),
     (
         "en:chocolates",
-        ("chocolate", "cocoa-bar", "cikolata", "praline"),
+        ("dark-chocolate", "milk-chocolate", "white-chocolate", "cocoa-bar", "cikolata", "praline"),
     ),
     (
         "en:dairy",
@@ -121,8 +121,6 @@ _CATEGORY_FAMILY_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
             "dairy",
             "milk",
             "kefir",
-            "yogurt",
-            "yoghurt",
             "ayran",
             "plant-based-milk",
             "sut",
@@ -130,19 +128,50 @@ _CATEGORY_FAMILY_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
     ),
     (
         "en:breads",
-        ("bread", "ekmek", "toast", "rice-cake", "puffed-rice", "galeta", "crispbread"),
+        ("bread", "ekmek", "toast", "rice-cake", "puffed-rice", "galeta", "crispbread", "cracker", "grissini"),
     ),
 ]
 
+# Ayrı ürün tipleri — yanlışlıkla geniş aileye (ör. chocolate-spreads -> chocolates) düşmemeli!
+_DISTINCT_NON_FAMILY_MARKERS: tuple[str, ...] = (
+    "spread",
+    "butter",
+    "paste",
+    "tahini",
+    "yogurt",
+    "yoghurt",
+    "cheese",
+    "ice-cream",
+    "chip",
+    "sauce",
+    "ketchup",
+    "mayonnaise",
+    "juice",
+    "soda",
+    "tea",
+    "pasta",
+    "cereal",
+    "protein-bar",
+)
+
 
 def resolve_category_family(category_tag: str | None) -> str | None:
-    """OFF'un ayrıntılı kategori etiketini (ör. `en:cocoa-biscuits`) ana kategoriye bağlar."""
+    """OFF'un ayrıntılı kategori etiketini (ör. `en:cocoa-biscuits`) yalnızca
+    gerçekten ait olduğu ana kategoriye bağlar; sürülebilir krema, yoğurt,
+    cips gibi ayrı ürün tiplerini asla başka aileye karıştırmaz."""
     if not category_tag or not category_tag.strip():
         return None
     lowered = category_tag.strip().lower()
     for canonical, _ in STANDARD_CATEGORIES:
         if lowered == canonical:
             return canonical
+    if any(marker in lowered for marker in _DISTINCT_NON_FAMILY_MARKERS):
+        return lowered
+    # Sadece tablet çikolata / kakao barları `en:chocolates` ailesine gider
+    if lowered == "en:chocolates" or (
+        "chocolate" in lowered and "milk" not in lowered and "biscuit" not in lowered
+    ):
+        return "en:chocolates"
     for canonical, keywords in _CATEGORY_FAMILY_KEYWORDS:
         if any(kw in lowered for kw in keywords):
             return canonical

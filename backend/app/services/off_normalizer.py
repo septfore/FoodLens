@@ -21,6 +21,7 @@ from app.schemas.product import (
     ProductScores,
     ProductSourceInfo,
 )
+from app.services.category_detector import OVERLY_BROAD_OFF_TAGS
 
 # Türk Gıda Kodeksi 14 ana alerjen + OFF taksonomi eşleştirmesi.
 _OFF_ALLERGEN_MAP: dict[str, tuple[str, str]] = {
@@ -263,8 +264,9 @@ def normalize_off_product(
 
     brand = _clean_str(raw.get("brands"))
 
-    # 2. En spesifik kategori etiketi (mümkünse standart `en:` OFF taksonomisi)
+    # 2. En spesifik kategori etiketi + dar→geniş OFF taksonomi zinciri
     category_tag: str | None = None
+    category_tags: list[str] = []
     categories = raw.get("categories_tags")
     if isinstance(categories, list) and categories:
         en_tags = [
@@ -275,10 +277,22 @@ def normalize_off_product(
         ]
         if en_tags:
             category_tag = en_tags[-1]
+            # Dar → geniş sırayla en fazla 4 anlamlı üst kategori etiketini sakla
+            seen_cats: set[str] = set()
+            for tag in reversed(en_tags):
+                if tag in seen_cats or tag in OVERLY_BROAD_OFF_TAGS:
+                    continue
+                seen_cats.add(tag)
+                category_tags.append(tag)
+                if len(category_tags) >= 4:
+                    break
+            if not category_tags:
+                category_tags = [en_tags[-1]]
         else:
             last_cat = _clean_str(categories[-1])
             if last_cat:
                 category_tag = last_cat.lower()
+                category_tags = [category_tag]
 
     # 3. Miktar ve birim
     quantity = _extract_quantity(raw)
@@ -402,6 +416,7 @@ def normalize_off_product(
         name=name,
         brand=brand,
         category_tag=category_tag,
+        category_tags=category_tags,
         quantity=quantity,
         ingredients_text=ingredients_text,
         ingredients_lang=ingredients_lang,

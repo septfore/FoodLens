@@ -10,6 +10,7 @@ import 'features/home/backend_status_view_model.dart';
 import 'features/profile/profile_view_model.dart';
 import 'repositories/analysis_repository.dart';
 import 'repositories/health_repository.dart';
+import 'repositories/ocr_repository.dart';
 import 'repositories/product_repository.dart';
 import 'services/local_history_storage.dart';
 import 'services/local_profile_storage.dart';
@@ -30,6 +31,7 @@ class FoodWiseApp extends StatelessWidget {
     this.healthRepository,
     this.productRepository,
     this.analysisRepository,
+    this.ocrRepository,
     this.ocrService,
     this.profilePhotoPicker,
   });
@@ -40,6 +42,7 @@ class FoodWiseApp extends StatelessWidget {
   final HealthRepository? healthRepository;
   final ProductRepository? productRepository;
   final AnalysisRepository? analysisRepository;
+  final OcrRepository? ocrRepository;
   final OcrService? ocrService;
   final ProfilePhotoPicker? profilePhotoPicker;
 
@@ -73,6 +76,9 @@ class FoodWiseApp extends StatelessWidget {
         ProxyProvider<ApiClient, AnalysisRepository>(
           update: (_, apiClient, _) =>
               analysisRepository ?? AnalysisRepository(apiClient),
+        ),
+        ProxyProvider<ApiClient, OcrRepository>(
+          update: (_, apiClient, _) => ocrRepository ?? OcrRepository(apiClient),
         ),
         ChangeNotifierProvider<BackendStatusViewModel>(
           create: (context) => BackendStatusViewModel(

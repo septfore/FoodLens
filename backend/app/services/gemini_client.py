@@ -15,11 +15,12 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+import base64
 import hashlib
 import json
 import logging
 import time
-from typing import Callable
+from typing import Any, Callable
 
 import httpx
 from pydantic import ValidationError
@@ -62,6 +63,62 @@ _PRECHECK_RESPONSE_SCHEMA: dict = {
     "required": ["summary_tr", "flags"],
 }
 
+_VISION_OCR_SYSTEM_INSTRUCTION = (
+    "You are a high-precision OCR extractor for Turkish and English food packaging labels. "
+    "Return ONLY valid JSON matching the provided schema.\n"
+    "Strict Rules:\n"
+    "1. Copy the ingredients list verbatim into `ingredients_text`, keeping exact Turkish letters (ç, ğ, ı, İ, ö, ş, ü), percentage signs (e.g. '%65', '(%4)'), E-numbers, and parentheticals. Do NOT invent or summarize ingredients.\n"
+    "2. Copy any allergen/trace warnings (e.g. 'Eser miktarda fındık içerebilir', 'Alerjen uyarısı: ...') verbatim into `trace_statements` (and keep them in `ingredients_text` if part of the block).\n"
+    "3. Extract `nutrition_per_100` ONLY for values explicitly printed in the nutrition table. Set `basis` to 'per_100g' or 'per_100ml' ONLY if explicitly printed (never guess g vs ml — use null if unclear). Use decimal numbers with dot (e.g. 3.3). If only kJ is printed and kcal is absent, leave energy_kcal null rather than guessing.\n"
+    "4. Extract `barcode` (8, 12, 13, or 14 digits printed directly under a real EAN/UPC barcode—never a batch/lot number or phone number), `product_name`, `brand`, `quantity_value`, and `quantity_unit` ('g' or 'ml') ONLY if explicitly visible on the photo; otherwise null.\n"
+    "5. Put any glare, blur, cut-off text, or low-confidence warnings in Turkish inside `confidence_notes_tr`.\n"
+    "6. NEVER give safety claims, medical advice, or health opinions."
+)
+
+_VISION_OCR_RESPONSE_SCHEMA: dict = {
+    "type": "OBJECT",
+    "properties": {
+        "barcode": {"type": "STRING", "nullable": True},
+        "product_name": {"type": "STRING", "nullable": True},
+        "brand": {"type": "STRING", "nullable": True},
+        "ingredients_text": {"type": "STRING", "nullable": True},
+        "trace_statements": {
+            "type": "ARRAY",
+            "items": {"type": "STRING"},
+        },
+        "quantity_value": {"type": "NUMBER", "nullable": True},
+        "quantity_unit": {"type": "STRING", "nullable": True},
+        "quantity_raw": {"type": "STRING", "nullable": True},
+        "nutrition_basis": {"type": "STRING", "nullable": True},
+        "energy_kcal": {"type": "NUMBER", "nullable": True},
+        "fat_g": {"type": "NUMBER", "nullable": True},
+        "saturated_fat_g": {"type": "NUMBER", "nullable": True},
+        "carbohydrates_g": {"type": "NUMBER", "nullable": True},
+        "sugars_g": {"type": "NUMBER", "nullable": True},
+        "fiber_g": {"type": "NUMBER", "nullable": True},
+        "protein_g": {"type": "NUMBER", "nullable": True},
+        "salt_g": {"type": "NUMBER", "nullable": True},
+        "confidence_notes_tr": {
+            "type": "ARRAY",
+            "items": {"type": "STRING"},
+        },
+    },
+    "required": [
+        "ingredients_text",
+        "trace_statements",
+        "confidence_notes_tr",
+    ],
+}
+
+
+@dataclass(frozen=True)
+class GeminiVisionResult:
+    status: str  # "used" | "skipped" | "failed"
+    reason: str
+    data: dict[str, Any] | None = None
+    model: str | None = None
+    cached: bool = False
+
 
 @dataclass(frozen=True)
 class GeminiClientResult:
@@ -95,6 +152,7 @@ class GeminiClient:
         self._clock = clock
 
         self._cache: dict[str, tuple[float, GeminiParseOutput]] = {}
+        self._vision_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._minute_timestamps: deque[float] = deque()
         self._daily_timestamps: deque[float] = deque()
 
@@ -108,6 +166,7 @@ class GeminiClient:
 
     def clear_cache(self) -> None:
         self._cache.clear()
+        self._vision_cache.clear()
         self._minute_timestamps.clear()
         self._daily_timestamps.clear()
 
@@ -323,6 +382,188 @@ class GeminiClient:
             return "used", summary_tr, flags
         except (ValueError, KeyError, IndexError, TypeError):
             return "failed", None, []
+
+    async def extract_label_from_image(
+        self,
+        *,
+        image_bytes: bytes,
+        mime_type: str,
+        mode: str = "full_label",
+    ) -> GeminiVisionResult:
+        """Kırpılmış ürün paketi fotoğrafından yapılandırılmış etiket ve besin verisi çıkarır.
+
+        Gizlilik ilkesi: Kişisel kısıtlamalar veya kullanıcı profili asla alınmaz/gönderilmez.
+        Görsel kalıcı olarak saklanmaz; yalnızca SHA-256 hash ile kısa süreli bellek önbelleği tutulur.
+        """
+        if not self._enabled:
+            return GeminiVisionResult(
+                status="skipped",
+                reason="gemini_disabled",
+                model=self._model,
+            )
+        if not self._api_key:
+            return GeminiVisionResult(
+                status="skipped",
+                reason="gemini_api_key_missing",
+                model=self._model,
+            )
+
+        digest = hashlib.sha256(image_bytes).hexdigest()
+        cache_key = f"vision:{self._model}:{mode}:{digest}"
+        now = self._clock()
+        cached_entry = self._vision_cache.get(cache_key)
+        if cached_entry is not None:
+            expires_at, cached_data = cached_entry
+            if now < expires_at:
+                return GeminiVisionResult(
+                    status="used",
+                    reason="gemini_vision_cache_hit",
+                    data=cached_data,
+                    model=self._model,
+                    cached=True,
+                )
+            del self._vision_cache[cache_key]
+
+        if not self._try_acquire_quota(now):
+            return GeminiVisionResult(
+                status="failed",
+                reason="gemini_rate_limited",
+                model=self._model,
+            )
+
+        mode_instruction = {
+            "ingredients_only": "Focus on extracting the exact Turkish/English ingredients list and allergen/trace warnings.",
+            "nutrition_only": "Focus on extracting the 100g or 100ml nutrition facts table and net quantity.",
+        }.get(
+            mode,
+            "Extract barcode (if clearly visible), product name, brand, net quantity, verbatim ingredients list, trace warnings, and 100g/100ml nutrition facts table from this food label photo.",
+        )
+
+        generation_config: dict[str, Any] = {
+            "responseMimeType": "application/json",
+            "responseSchema": _VISION_OCR_RESPONSE_SCHEMA,
+            "maxOutputTokens": 1536,
+        }
+        if self._model.startswith("gemini-3"):
+            generation_config["thinkingConfig"] = {"thinkingLevel": "low"}
+        else:
+            generation_config["temperature"] = 0.0
+
+        b64_data = base64.b64encode(image_bytes).decode("ascii")
+        payload = {
+            "systemInstruction": {
+                "parts": [{"text": _VISION_OCR_SYSTEM_INSTRUCTION}],
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": mode_instruction},
+                        {
+                            "inlineData": {
+                                "mimeType": mime_type,
+                                "data": b64_data,
+                            }
+                        },
+                    ],
+                }
+            ],
+            "generationConfig": generation_config,
+        }
+        url = f"{self._base_url}/v1beta/models/{self._model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self._api_key,
+        }
+
+        last_reason = "gemini_vision_request_failed"
+        for attempt in range(2):
+            try:
+                async with httpx.AsyncClient(
+                    timeout=max(self._timeout, 25.0),
+                    transport=self._transport,
+                ) as client:
+                    response = await client.post(url, headers=headers, json=payload)
+            except httpx.TimeoutException:
+                last_reason = "gemini_vision_timeout"
+                if attempt == 0:
+                    continue
+                return GeminiVisionResult(
+                    status="failed",
+                    reason=last_reason,
+                    model=self._model,
+                )
+            except httpx.HTTPError:
+                last_reason = "gemini_vision_network_error"
+                if attempt == 0:
+                    continue
+                return GeminiVisionResult(
+                    status="failed",
+                    reason=last_reason,
+                    model=self._model,
+                )
+
+            if response.status_code == 429 or 500 <= response.status_code < 600:
+                last_reason = f"gemini_vision_http_{response.status_code}"
+                if attempt == 0:
+                    continue
+                return GeminiVisionResult(
+                    status="failed",
+                    reason=last_reason,
+                    model=self._model,
+                )
+
+            if response.status_code != 200:
+                detail = _extract_safe_error_message(response)
+                logger.warning(
+                    "Gemini Vision OCR başarısız (HTTP %s%s).",
+                    response.status_code,
+                    f": {detail}" if detail else "",
+                )
+                return GeminiVisionResult(
+                    status="failed",
+                    reason=f"gemini_vision_http_{response.status_code}",
+                    model=self._model,
+                )
+
+            try:
+                resp_json = response.json()
+                text_out = resp_json["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = json.loads(text_out)
+                if not isinstance(parsed, dict):
+                    raise ValueError("JSON root is not object")
+            except (ValueError, KeyError, IndexError, TypeError):
+                return GeminiVisionResult(
+                    status="failed",
+                    reason="gemini_vision_invalid_json",
+                    model=self._model,
+                )
+
+            if self._cache_ttl > 0 and self._max_cache_entries > 0:
+                if (
+                    len(self._vision_cache) >= self._max_cache_entries
+                    and cache_key not in self._vision_cache
+                ):
+                    oldest = next(iter(self._vision_cache))
+                    del self._vision_cache[oldest]
+                self._vision_cache[cache_key] = (
+                    self._clock() + self._cache_ttl,
+                    parsed,
+                )
+
+            return GeminiVisionResult(
+                status="used",
+                reason="gemini_vision_extract",
+                data=parsed,
+                model=self._model,
+                cached=False,
+            )
+
+        return GeminiVisionResult(
+            status="failed",
+            reason=last_reason,
+            model=self._model,
+        )
 
     def _build_cache_key(self, text: str) -> str:
         normalized = normalize_for_match(text)

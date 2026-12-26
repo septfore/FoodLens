@@ -89,6 +89,7 @@ class CategoryAlternativesRequest(BaseModel):
 
     category_tag: str | None = Field(default=None, max_length=80)
     product_group_key: str | None = Field(default=None, max_length=64)
+    target_name: str | None = Field(default=None, max_length=200)
     comparison_basis: Literal["per_100g", "per_100ml"] | None = None
     target_nutrition: NutritionFactsItem | None = None
     target_ingredients_text: str | None = Field(default=None, max_length=4000)

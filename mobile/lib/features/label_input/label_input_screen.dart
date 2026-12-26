@@ -6,8 +6,12 @@ import 'package:provider/provider.dart';
 import '../../config/router.dart';
 import '../../core/api_exception.dart';
 import '../../core/widgets/disclaimer_card.dart';
+import '../../core/widgets/label_crop_screen.dart';
+import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
+import '../../models/ocr_extract_result.dart';
 import '../../repositories/analysis_repository.dart';
+import '../../repositories/ocr_repository.dart';
 import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
@@ -25,14 +29,17 @@ class LabelInputArgs {
   final String? initialProductName;
 }
 
-/// Etiket fotoğrafı (cihaz içi ML Kit OCR) ve manuel içerik girişi için ortak
-/// ekran.
+/// Etiket fotoğrafı ve manuel içerik girişi için ortak ekran.
 ///
-/// Tasarım ve güvenlik gereği:
-/// 1. Fotoğraf hiçbir sunucuya gönderilmez; metin Google ML Kit ile cihazda
-///    okunur.
-/// 2. Okunan veya yapıştırılan metin kullanıcı tarafından kontrol edilip
-///    onaylanmadan analize gönderilmez (`_confirmedByUser` zorunludur).
+/// Tasarım ve güvenlik ilkeleri:
+/// 1. Kullanıcı tek karttan doğrudan fotoğraf çeker veya galeriden seçer;
+///    zorunlu kırpma adımı yoktur (gerekirse önizleme üzerinden isteğe bağlı
+///    olarak kırpıp yeniden okuyabilir).
+/// 2. Arka planda önce sunucu tabanlı akıllı etiket okuma denenir (kişisel
+///    kısıtlamalar asla gönderilmez); erişilemezse cihaz içi çevrimdışı okuma
+///    sessizce devreye girer.
+/// 3. Okunan metin düzenlenebilir kutuda gösterilir ve kullanıcı "Metni Onayla
+///    ve Analiz Et" butonuna basmadan analize gönderilmez.
 class LabelInputScreen extends StatefulWidget {
   const LabelInputScreen({
     super.key,
@@ -53,14 +60,18 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
   late final TextEditingController _nameController;
   final TextEditingController _ingredientsController = TextEditingController();
 
-  bool _confirmedByUser = false;
   bool _isAnalyzing = false;
-  bool _isReadingOcr = false;
-  bool _usedOcr = false;
-  bool _showingFullRawOcr = false;
-  bool _nameAutoFilledFromOcr = false;
+  bool _isReadingPhoto = false;
+  bool _usedPhoto = false;
+  bool _showingFullRawText = false;
+  bool _nameAutoFilledFromPhoto = false;
+
+  Uint8List? _originalPhotoBytes;
+  Uint8List? _previewPhotoBytes;
+  OcrSource _lastPhotoSource = OcrSource.camera;
   OcrCaptureResult? _lastOcrResult;
-  String? _ocrErrorMessage;
+  VisionOcrResult? _lastVisionResult;
+  String? _photoErrorMessage;
   String? _errorMessage;
 
   @override
@@ -82,95 +93,219 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
     setState(() {
       _nameController.text = name;
       _ingredientsController.text = text;
-      _confirmedByUser = false;
-      _usedOcr = false;
+      _usedPhoto = false;
+      _nameAutoFilledFromPhoto = false;
+      _originalPhotoBytes = null;
+      _previewPhotoBytes = null;
       _lastOcrResult = null;
-      _showingFullRawOcr = false;
-      _ocrErrorMessage = null;
+      _lastVisionResult = null;
+      _showingFullRawText = false;
+      _photoErrorMessage = null;
       _errorMessage = null;
     });
   }
 
-  Future<void> _runOcr(OcrSource source) async {
-    if (_isReadingOcr || _isAnalyzing) return;
+  Future<void> _captureAndRead(OcrSource source) async {
+    if (_isReadingPhoto || _isAnalyzing) return;
 
     setState(() {
-      _isReadingOcr = true;
-      _ocrErrorMessage = null;
+      _isReadingPhoto = true;
+      _photoErrorMessage = null;
       _errorMessage = null;
     });
 
     try {
       final ocrService = context.read<OcrService>();
-      final result = await ocrService.captureAndRecognize(source);
+      final picked = await ocrService.pickPhoto(source);
+      if (!mounted || picked == null) return;
+
+      _originalPhotoBytes = picked.bytes;
+      _lastPhotoSource = source;
+
+      await _extractFromBytes(
+        picked.bytes,
+        mimeType: picked.mimeType,
+        source: source,
+      );
+    } on OcrException catch (e) {
+      if (!mounted) return;
+      setState(() => _photoErrorMessage = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _photoErrorMessage =
+            'Fotoğraf okunurken beklenmeyen bir sorun oluştu. Tekrar '
+            'deneyebilir veya içerik metnini aşağıya elle yazabilirsiniz.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isReadingPhoto = false);
+      }
+    }
+  }
+
+  Future<void> _cropAndReread() async {
+    final sourceBytes = _originalPhotoBytes ?? _previewPhotoBytes;
+    if (sourceBytes == null || _isReadingPhoto || _isAnalyzing) return;
+
+    final cropped = await showLabelCropScreen(
+      context,
+      imageBytes: sourceBytes,
+      title: 'Etiketi Kırp',
+    );
+    if (!mounted || cropped == null) return;
+
+    setState(() {
+      _isReadingPhoto = true;
+      _photoErrorMessage = null;
+      _errorMessage = null;
+    });
+
+    try {
+      await _extractFromBytes(
+        cropped.bytes,
+        mimeType: cropped.mimeType,
+        source: _lastPhotoSource,
+      );
+    } on OcrException catch (e) {
+      if (!mounted) return;
+      setState(() => _photoErrorMessage = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _photoErrorMessage =
+            'Kırpılan alan okunamadı. Tekrar deneyebilir veya metni aşağıya '
+            'elle yazabilirsiniz.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isReadingPhoto = false);
+      }
+    }
+  }
+
+  Future<void> _extractFromBytes(
+    Uint8List bytes, {
+    required String mimeType,
+    required OcrSource source,
+  }) async {
+    final ocrService = context.read<OcrService>();
+    final ocrRepo = context.read<OcrRepository>();
+
+    try {
+      final vision = await ocrRepo.extractLabel(
+        imageBytes: bytes,
+        mimeType: mimeType,
+        mode: 'full_label',
+      );
       if (!mounted) return;
 
-      if (result == null) {
-        // Kullanıcı kamera veya galeri seçimini iptal etti.
-        return;
-      }
-
-      if (!result.hasReadableText) {
+      if (!vision.hasIngredients && !vision.hasNutrition) {
         setState(() {
-          _lastOcrResult = result;
-          _showingFullRawOcr = false;
-          _ocrErrorMessage =
-              'Fotoğrafta okunabilir metin bulunamadı. Daha aydınlık ve net '
-              'bir fotoğraf çekebilir, başka bir görsel seçebilir veya metni '
-              'aşağıya elle yazabilirsiniz.';
+          _previewPhotoBytes = bytes;
+          _lastVisionResult = vision;
+          _lastOcrResult = null;
+          _showingFullRawText = false;
+          _photoErrorMessage =
+              'Fotoğrafta okunabilir metin bulunamadı. Fotoğrafı kırpıp '
+              'yeniden okuyabilir, daha net çekebilir veya metni aşağıya elle '
+              'yazabilirsiniz.';
         });
         return;
       }
 
       setState(() {
-        _lastOcrResult = result;
-        _usedOcr = true;
-        _showingFullRawOcr = false;
-        _ingredientsController.text = result.cleaned.suggestedText;
-        final suggestedName = result.cleaned.suggestedProductName;
-        if (suggestedName != null &&
-            (_nameController.text.trim().isEmpty || _nameAutoFilledFromOcr)) {
-          _nameController.text = suggestedName;
-          _nameAutoFilledFromOcr = true;
+        _previewPhotoBytes = bytes;
+        _lastVisionResult = vision;
+        _lastOcrResult = null;
+        _usedPhoto = true;
+        _showingFullRawText = false;
+        if (vision.hasIngredients) {
+          _ingredientsController.text = vision.ingredientsText!;
         }
-        // Güvenlik kuralı: OCR metni her dolduğunda kullanıcı onayı sıfırlanır.
-        _confirmedByUser = false;
-        _ocrErrorMessage = null;
+        final suggestedName = vision.productName;
+        if (suggestedName != null &&
+            suggestedName.trim().isNotEmpty &&
+            (_nameController.text.trim().isEmpty || _nameAutoFilledFromPhoto)) {
+          _nameController.text = suggestedName.trim();
+          _nameAutoFilledFromPhoto = true;
+        }
+        _photoErrorMessage = null;
       });
-    } on OcrException catch (e) {
+      return;
+    } on ApiException {
       if (!mounted) return;
-      setState(() => _ocrErrorMessage = e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _ocrErrorMessage =
-            'Etiket metni okunurken beklenmeyen bir hata oluştu. Lütfen '
-            'tekrar deneyin veya metni elle girin.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isReadingOcr = false);
+      // Akıllı servis erişilemezse cihaz içi çevrimdışı okumaya sessizce düş.
+      if (ocrService.isSupported) {
+        final fallback = await ocrService.recognizeBytes(
+          bytes,
+          source: source,
+        );
+        if (!mounted) return;
+
+        if (!fallback.hasReadableText) {
+          setState(() {
+            _previewPhotoBytes = bytes;
+            _lastOcrResult = fallback;
+            _lastVisionResult = null;
+            _showingFullRawText = false;
+            _photoErrorMessage =
+                'Fotoğrafta okunabilir metin bulunamadı. Etiketi kırpıp '
+                'yeniden okuyabilir, daha aydınlık bir fotoğraf çekebilir '
+                'veya metni aşağıya elle yazabilirsiniz.';
+          });
+          return;
+        }
+
+        setState(() {
+          _previewPhotoBytes = bytes;
+          _lastOcrResult = fallback;
+          _lastVisionResult = null;
+          _usedPhoto = true;
+          _showingFullRawText = false;
+          _ingredientsController.text = fallback.cleaned.suggestedText;
+          final suggestedName = fallback.cleaned.suggestedProductName;
+          if (suggestedName != null &&
+              suggestedName.trim().isNotEmpty &&
+              (_nameController.text.trim().isEmpty ||
+                  _nameAutoFilledFromPhoto)) {
+            _nameController.text = suggestedName.trim();
+            _nameAutoFilledFromPhoto = true;
+          }
+          _photoErrorMessage = null;
+        });
+        return;
       }
+
+      setState(() {
+        _previewPhotoBytes = bytes;
+        _photoErrorMessage =
+            'Etiket okuma servisi şu an yanıt veremedi ve bu cihazda '
+            'çevrimdışı okuma desteklenmiyor. İçerik metnini aşağıya elle '
+            'yazabilir veya örnek etiketleri kullanabilirsiniz.';
+      });
     }
   }
 
-  void _toggleRawOcrText() {
+  void _toggleRawText() {
     final ocr = _lastOcrResult;
     if (ocr == null) return;
     setState(() {
-      _showingFullRawOcr = !_showingFullRawOcr;
-      _ingredientsController.text = _showingFullRawOcr
+      _showingFullRawText = !_showingFullRawText;
+      _ingredientsController.text = _showingFullRawText
           ? ocr.cleaned.rawCleanedText
           : ocr.cleaned.suggestedText;
-      _confirmedByUser = false;
     });
   }
 
-  void _clearOcrPreview() {
+  void _clearPhotoPreview() {
     setState(() {
+      _originalPhotoBytes = null;
+      _previewPhotoBytes = null;
       _lastOcrResult = null;
-      _showingFullRawOcr = false;
-      _ocrErrorMessage = null;
+      _lastVisionResult = null;
+      _showingFullRawText = false;
+      _photoErrorMessage = null;
     });
   }
 
@@ -198,9 +333,25 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
     );
   }
 
+  DataQualityLevel _computeNutritionQuality(NutritionInfo? n) {
+    if (n == null) return DataQualityLevel.insufficient;
+    final core = [
+      n.energyKcal,
+      n.fatG,
+      n.saturatedFatG,
+      n.carbohydratesG,
+      n.sugarsG,
+      n.proteinG,
+      n.saltG,
+    ].where((v) => v != null).length;
+    if (core >= 5) return DataQualityLevel.sufficient;
+    if (core >= 2) return DataQualityLevel.partial;
+    return DataQualityLevel.insufficient;
+  }
+
   Future<void> _submitAnalysis() async {
     final text = _ingredientsController.text.trim();
-    if (text.isEmpty || !_confirmedByUser) return;
+    if (text.isEmpty) return;
 
     setState(() {
       _isAnalyzing = true;
@@ -210,16 +361,36 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
     try {
       final restrictions = context.read<ProfileViewModel>().restrictions;
       final repo = context.read<AnalysisRepository>();
-      final result = await repo.analyzeText(
-        inputType: (_usedOcr || widget.startInPhotoMode)
+      final detectedBarcode = _lastVisionResult?.hasBarcode == true
+          ? _lastVisionResult!.barcode!.trim()
+          : null;
+      final effectiveBarcode =
+          (widget.initialBarcode != null &&
+              widget.initialBarcode!.trim().isNotEmpty)
+          ? widget.initialBarcode
+          : detectedBarcode;
+      var result = await repo.analyzeText(
+        inputType: (_usedPhoto || widget.startInPhotoMode)
             ? AnalysisInputType.labelPhoto
             : AnalysisInputType.manual,
         ingredientsText: text,
-        textConfirmedByUser: _confirmedByUser,
+        textConfirmedByUser: true,
         restrictions: restrictions,
         productName: _nameController.text.trim(),
-        barcode: widget.initialBarcode,
+        barcode: effectiveBarcode,
       );
+
+      final vision = _lastVisionResult;
+      if (vision != null) {
+        result = result.copyWith(
+          brand: vision.brand,
+          nutrition: vision.nutritionPer100,
+          nutritionQuality: vision.nutritionPer100 != null
+              ? _computeNutritionQuality(vision.nutritionPer100)
+              : null,
+        );
+      }
+
       if (!mounted) return;
       await context.read<HistoryViewModel>().addAnalysis(result);
       if (!mounted) return;
@@ -245,19 +416,22 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ocrService = context.read<OcrService>();
     final hasText = _ingredientsController.text.trim().isNotEmpty;
     final restrictionCount = context
         .watch<ProfileViewModel>()
         .restrictions
         .length;
-    final busy = _isAnalyzing || _isReadingOcr;
+    final busy = _isAnalyzing || _isReadingPhoto;
+    final hasPreview =
+        _lastVisionResult != null ||
+        _lastOcrResult != null ||
+        _previewPhotoBytes != null;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           widget.startInPhotoMode
-              ? 'Etiket Fotoğrafı (OCR)'
+              ? 'Etiketi Fotoğrafla'
               : 'Manuel İçerik Girişi',
         ),
       ),
@@ -288,18 +462,15 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             const SizedBox(height: 12),
           ],
 
-          // Cihaz içi OCR kartı (Fotoğraf modunda belirgin, manuel modda
-          // isteğe bağlı hızlı erişim olarak yer alır)
-          _buildOcrCard(theme, ocrSupported: ocrService.isSupported, busy: busy),
+          _buildPhotoCard(theme, busy: busy),
           const SizedBox(height: 12),
 
-          // Fotoğraf önizleme + OCR durum bilgisi
-          if (_lastOcrResult != null) ...[
-            _buildOcrResultCard(theme, _lastOcrResult!),
+          if (hasPreview) ...[
+            _buildPhotoPreviewCard(theme, busy: busy),
             const SizedBox(height: 12),
           ],
 
-          if (_ocrErrorMessage != null) ...[
+          if (_photoErrorMessage != null) ...[
             Card(
               color: theme.colorScheme.errorContainer,
               child: Padding(
@@ -315,7 +486,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _ocrErrorMessage!,
+                        _photoErrorMessage!,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onErrorContainer,
                         ),
@@ -365,7 +536,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             controller: _nameController,
             enabled: !busy,
             textCapitalization: TextCapitalization.words,
-            onChanged: (_) => setState(() => _nameAutoFilledFromOcr = false),
+            onChanged: (_) => setState(() => _nameAutoFilledFromPhoto = false),
             decoration: InputDecoration(
               labelText: 'Ürün adı (geçmişte bu başlıkla görünür)',
               hintText: 'Örn. Kakaolu Bisküvi',
@@ -376,7 +547,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                       onPressed: () {
                         setState(() {
                           _nameController.clear();
-                          _nameAutoFilledFromOcr = false;
+                          _nameAutoFilledFromPhoto = false;
                         });
                       },
                     )
@@ -396,24 +567,30 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
               alignLabelWithHint: true,
             ),
           ),
-          const SizedBox(height: 12),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _confirmedByUser,
-            onChanged: busy
-                ? null
-                : (value) {
-                    setState(() => _confirmedByUser = value ?? false);
-                  },
-            title: const Text('Etiket metnini kontrol ettim ve onaylıyorum'),
-            subtitle: const Text(
-              'OCR hatalarının veya eksik metnin yanlış değerlendirmeye yol '
-              'açmaması için metni onaylamanız gerekir.',
-            ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Analiz öncesi yukarıdaki metinde hatalı harf veya eksik '
+                  'yer varsa düzeltebilirsiniz.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
 
           if (_errorMessage != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Card(
               color: theme.colorScheme.errorContainer,
               child: Padding(
@@ -428,11 +605,9 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             ),
           ],
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: hasText && _confirmedByUser && !busy
-                ? _submitAnalysis
-                : null,
+            onPressed: hasText && !busy ? _submitAnalysis : null,
             icon: _isAnalyzing
                 ? const SizedBox(
                     width: 18,
@@ -443,7 +618,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             label: Text(
               _isAnalyzing
                   ? 'Analiz ediliyor...'
-                  : 'İçerikleri Analiz Et ($restrictionCount kısıtlama)',
+                  : 'Metni Onayla ve Analiz Et ($restrictionCount kısıtlama)',
             ),
           ),
           const SizedBox(height: 16),
@@ -453,12 +628,9 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
     );
   }
 
-  Widget _buildOcrCard(
-    ThemeData theme, {
-    required bool ocrSupported,
-    required bool busy,
-  }) {
+  Widget _buildPhotoCard(ThemeData theme, {required bool busy}) {
     return Card(
+      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -467,15 +639,15 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             Row(
               children: [
                 Icon(
-                  Icons.document_scanner_outlined,
+                  Icons.photo_camera_outlined,
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     widget.startInPhotoMode
-                        ? 'Etiket Fotoğrafından Metin Oku (Cihaz İçi OCR)'
-                        : 'İstersen Fotoğraftan OCR ile Oku',
+                        ? 'Etiketi Fotoğrafla'
+                        : 'İstersen Fotoğraftan Otomatik Oku',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -485,44 +657,15 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Fotoğraf sunucuya gönderilmez; Google ML Kit ile yalnızca bu '
-              'cihazda metne çevrilir. Okunan metni aşağıda düzenleyip '
-              'onaylayabilirsin.',
+              'İçindekiler ve besin tablosunun fotoğrafını çekin; metni '
+              'sizin için otomatik okuyalım. Kişisel kısıtlamalarınız '
+              'paylaşılmaz.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (!ocrSupported) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Cihaz içi ML Kit OCR yalnızca Android/iOS cihazlarda '
-                        'çalışır. Web/masaüstünde içerik metnini aşağıya '
-                        'yazabilir veya örnek etiketleri kullanabilirsiniz.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
             const SizedBox(height: 12),
-            if (_isReadingOcr)
+            if (_isReadingPhoto)
               Row(
                 children: [
                   const SizedBox(
@@ -533,7 +676,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Etiket metni cihazda okunuyor (fotoğraf sunucuya gönderilmez)...',
+                      'Etiket okunuyor...',
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -544,19 +687,19 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: ocrSupported && !busy
-                          ? () => _runOcr(OcrSource.camera)
-                          : null,
+                      onPressed: busy
+                          ? null
+                          : () => _captureAndRead(OcrSource.camera),
                       icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                      label: const Text('Kamerayla Çek'),
+                      label: const Text('Fotoğraf Çek'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed: ocrSupported && !busy
-                          ? () => _runOcr(OcrSource.gallery)
-                          : null,
+                      onPressed: busy
+                          ? null
+                          : () => _captureAndRead(OcrSource.gallery),
                       icon: const Icon(Icons.photo_library_outlined, size: 18),
                       label: const Text('Galeriden Seç'),
                     ),
@@ -569,11 +712,45 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
     );
   }
 
-  Widget _buildOcrResultCard(ThemeData theme, OcrCaptureResult result) {
-    final cleaned = result.cleaned;
+  Widget _buildPhotoPreviewCard(ThemeData theme, {required bool busy}) {
+    final vision = _lastVisionResult;
+    final ocr = _lastOcrResult;
+    final previewBytes =
+        _previewPhotoBytes ?? vision?.previewBytes ?? ocr?.previewBytes;
+    final nut = vision?.nutritionPer100;
+
+    final bool hasAnyText;
+    final String headerTitle;
+    if (vision != null) {
+      hasAnyText = vision.hasIngredients || vision.hasNutrition;
+      headerTitle = !hasAnyText
+          ? 'Seçilen Fotoğraf (Metin Okunamadı)'
+          : (vision.hasIngredients && vision.hasNutrition)
+          ? 'İçindekiler ve besin tablosu okundu'
+          : vision.hasNutrition
+          ? 'Besin tablosu okundu'
+          : 'İçindekiler okundu';
+    } else if (ocr != null) {
+      hasAnyText = !ocr.cleaned.isEmpty;
+      headerTitle = !hasAnyText
+          ? 'Seçilen Fotoğraf (Metin Okunamadı)'
+          : ocr.cleaned.foundIngredientsHeader
+          ? 'İçindekiler bölümü otomatik ayrıştırıldı'
+          : 'Fotoğraftaki metin okundu';
+    } else {
+      hasAnyText = false;
+      headerTitle = 'Seçilen Fotoğraf';
+    }
+
+    final warnings = <String>[
+      ...?vision?.confidenceNotesTr,
+      ...?ocr?.cleaned.suspiciousHints,
+    ];
+
     final hasAlternativeRaw =
-        cleaned.foundIngredientsHeader &&
-        cleaned.rawCleanedText != cleaned.suggestedText;
+        ocr != null &&
+        ocr.cleaned.foundIngredientsHeader &&
+        ocr.cleaned.rawCleanedText != ocr.cleaned.suggestedText;
 
     return Card(
       child: Padding(
@@ -584,22 +761,18 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
             Row(
               children: [
                 Icon(
-                  cleaned.isEmpty
-                      ? Icons.image_not_supported_outlined
-                      : Icons.check_circle_outline,
+                  hasAnyText
+                      ? Icons.check_circle_outline
+                      : Icons.image_not_supported_outlined,
                   size: 18,
-                  color: cleaned.isEmpty
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
+                  color: hasAnyText
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.error,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    cleaned.isEmpty
-                        ? 'Seçilen Fotoğraf (Metin Okunamadı)'
-                        : cleaned.foundIngredientsHeader
-                        ? 'İçindekiler bölümü otomatik ayrıştırıldı'
-                        : 'Fotoğraftaki metin okundu',
+                    headerTitle,
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -608,24 +781,41 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                 IconButton(
                   tooltip: 'Önizlemeyi kapat',
                   visualDensity: VisualDensity.compact,
-                  onPressed: _clearOcrPreview,
+                  onPressed: busy ? null : _clearPhotoPreview,
                   icon: const Icon(Icons.close, size: 18),
                 ),
               ],
             ),
-            if (result.previewBytes != null) ...[
+            if (vision != null &&
+                (vision.brand != null ||
+                    vision.quantity?.displayText != null ||
+                    vision.hasBarcode)) ...[
+              const SizedBox(height: 4),
+              Text(
+                [
+                  if (vision.brand != null) 'Marka: ${vision.brand}',
+                  if (vision.quantity?.displayText != null)
+                    'Miktar: ${vision.quantity!.displayText}',
+                  if (vision.hasBarcode) 'Barkod: ${vision.barcode!.trim()}',
+                ].join(' · '),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (previewBytes != null) ...[
               const SizedBox(height: 8),
               GestureDetector(
-                onTap: () => _showZoomablePreview(result.previewBytes!),
+                onTap: () => _showZoomablePreview(previewBytes),
                 child: Stack(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: SizedBox(
                         width: double.infinity,
-                        height: 150,
+                        height: 145,
                         child: Image.memory(
-                          result.previewBytes!,
+                          previewBytes,
                           fit: BoxFit.cover,
                         ),
                       ),
@@ -645,11 +835,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.zoom_in,
-                              size: 16,
-                              color: Colors.white,
-                            ),
+                            Icon(Icons.zoom_in, size: 16, color: Colors.white),
                             SizedBox(width: 4),
                             Text(
                               'Karşılaştırmak için büyüt',
@@ -666,19 +852,49 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                 ),
               ),
             ],
-            if (!cleaned.isEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Aşağıdaki metni etiketle karşılaştırıp varsa harf/rakam '
-                'hatalarını düzelttikten sonra onay kutusunu işaretleyin.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            if (nut != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.6,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Okunan Besin Tablosu (${nut.basis.labelTr})',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if (nut.energyKcal != null)
+                          'Enerji ${nut.energyKcal!.toStringAsFixed(0)} kcal',
+                        if (nut.fatG != null) 'Yağ ${nut.fatG} g',
+                        if (nut.saturatedFatG != null)
+                          'Doymuş yağ ${nut.saturatedFatG} g',
+                        if (nut.carbohydratesG != null)
+                          'Karb ${nut.carbohydratesG} g',
+                        if (nut.sugarsG != null) 'Şeker ${nut.sugarsG} g',
+                        if (nut.proteinG != null) 'Protein ${nut.proteinG} g',
+                        if (nut.saltG != null) 'Tuz ${nut.saltG} g',
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
             ],
-            if (cleaned.suspiciousHints.isNotEmpty) ...[
+            if (warnings.isNotEmpty) ...[
               const SizedBox(height: 8),
-              for (final hint in cleaned.suspiciousHints)
+              for (final note in warnings)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Row(
@@ -692,7 +908,7 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          hint,
+                          note,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: const Color(0xFF92400E),
                           ),
@@ -702,24 +918,41 @@ class _LabelInputScreenState extends State<LabelInputScreen> {
                   ),
                 ),
             ],
-            if (hasAlternativeRaw) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _toggleRawOcrText,
-                  icon: Icon(
-                    _showingFullRawOcr
-                        ? Icons.filter_alt_outlined
-                        : Icons.notes_outlined,
-                    size: 16,
-                  ),
-                  label: Text(
-                    _showingFullRawOcr
-                        ? 'Sadece İçindekiler Bölümünü Kullan'
-                        : 'Tüm Okunan Ham Metni Yükle',
-                  ),
-                ),
+            if ((_originalPhotoBytes != null || previewBytes != null) ||
+                hasAlternativeRaw) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (_originalPhotoBytes != null || previewBytes != null)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: busy ? null : _cropAndReread,
+                      icon: const Icon(Icons.crop, size: 16),
+                      label: const Text('Kırp ve Yeniden Oku'),
+                    ),
+                  if (hasAlternativeRaw)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: busy ? null : _toggleRawText,
+                      icon: Icon(
+                        _showingFullRawText
+                            ? Icons.filter_alt_outlined
+                            : Icons.notes_outlined,
+                        size: 16,
+                      ),
+                      label: Text(
+                        _showingFullRawText
+                            ? 'Sadece İçindekiler Bölümünü Kullan'
+                            : 'Tüm Okunan Ham Metni Yükle',
+                      ),
+                    ),
+                ],
               ),
             ],
           ],

@@ -1,17 +1,22 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/router.dart';
 import '../../core/api_exception.dart';
+import '../../core/widgets/label_crop_screen.dart';
 import '../../models/alternative.dart';
 import '../../models/analysis_result.dart';
 import '../../models/enums.dart';
 import '../../models/product.dart';
 import '../../repositories/analysis_repository.dart';
+import '../../repositories/ocr_repository.dart';
 import '../../repositories/product_repository.dart';
 import '../../services/ocr_service.dart';
 import '../history/history_view_model.dart';
 import '../profile/profile_view_model.dart';
+import '../scan/barcode_camera_view.dart';
 
 /// `ContributeProductScreen` açılırken bilinen ürün alanlarını ön-doldurur.
 class ContributeProductArgs {
@@ -99,6 +104,8 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
   late String _quantityUnit;
   bool _isSaving = false;
   bool _isScanningOcr = false;
+  Uint8List? _originalPhotoBytes;
+  OcrSource _lastPhotoSource = OcrSource.camera;
   String? _errorMessage;
 
   @override
@@ -199,42 +206,44 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
     });
   }
 
-  Future<void> _scanIngredientsWithOcr(OcrSource source) async {
+  Future<void> _scanBarcodeWithCamera() async {
+    if (_isSaving || _isScanningOcr) return;
+    final detected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: BarcodeCameraView(
+          onBarcodeDetected: (code) => Navigator.of(sheetCtx).pop(code),
+          onClose: () => Navigator.of(sheetCtx).pop(),
+        ),
+      ),
+    );
+    if (!mounted || detected == null || detected.trim().isEmpty) return;
+    setState(() {
+      _barcodeController.text = detected.trim();
+    });
+  }
+
+  Future<void> _autoFillFromPhoto(OcrSource source) async {
     if (_isScanningOcr || _isSaving) return;
-    setState(() => _isScanningOcr = true);
+    setState(() {
+      _isScanningOcr = true;
+      _errorMessage = null;
+    });
     try {
       final ocrService = context.read<OcrService>();
-      final result = await ocrService.captureAndRecognize(source);
-      if (!mounted || result == null) return;
+      final picked = await ocrService.pickPhoto(source);
+      if (!mounted || picked == null) return;
 
-      if (!result.hasReadableText) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Fotoğraftan okunabilir içerik metni çıkarılamadı. '
-              'Daha net ışıkta tekrar deneyebilir veya metni yazabilirsiniz.',
-            ),
-          ),
-        );
-        return;
-      }
+      _originalPhotoBytes = picked.bytes;
+      _lastPhotoSource = source;
 
-      setState(() {
-        _ingredientsController.text = result.cleaned.suggestedText;
-        if (_nameController.text.trim().isEmpty &&
-            result.cleaned.suggestedProductName != null &&
-            result.cleaned.suggestedProductName!.trim().isNotEmpty) {
-          _nameController.text = result.cleaned.suggestedProductName!.trim();
-        }
-      });
-
-      final hint = result.cleaned.suspiciousHints.isNotEmpty
-          ? ' Lütfen metni ambalajla kontrol edin.'
-          : '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('İçindekiler metni OCR ile dolduruldu.$hint'),
-        ),
+      await _extractAndFillFromBytes(
+        picked.bytes,
+        mimeType: picked.mimeType,
+        source: source,
       );
     } on OcrException catch (e) {
       if (!mounted) return;
@@ -245,13 +254,175 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('OCR okuma sırasında beklenmeyen bir sorun oluştu.'),
+          content: Text('Fotoğraftan otomatik doldurma sırasında hata oluştu.'),
         ),
       );
     } finally {
       if (mounted) {
         setState(() => _isScanningOcr = false);
       }
+    }
+  }
+
+  Future<void> _cropAndRereadPhoto() async {
+    final sourceBytes = _originalPhotoBytes;
+    if (sourceBytes == null || _isScanningOcr || _isSaving) return;
+
+    final cropped = await showLabelCropScreen(
+      context,
+      imageBytes: sourceBytes,
+      title: 'Etiketi Kırp',
+    );
+    if (!mounted || cropped == null) return;
+
+    setState(() {
+      _isScanningOcr = true;
+      _errorMessage = null;
+    });
+    try {
+      await _extractAndFillFromBytes(
+        cropped.bytes,
+        mimeType: cropped.mimeType,
+        source: _lastPhotoSource,
+      );
+    } on OcrException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kırpılan alan okunurken hata oluştu.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isScanningOcr = false);
+      }
+    }
+  }
+
+  Future<void> _extractAndFillFromBytes(
+    Uint8List bytes, {
+    required String mimeType,
+    required OcrSource source,
+  }) async {
+    final ocrService = context.read<OcrService>();
+    final ocrRepo = context.read<OcrRepository>();
+
+    try {
+      final vision = await ocrRepo.extractLabel(
+        imageBytes: bytes,
+        mimeType: mimeType,
+        mode: 'full_label',
+      );
+      if (!mounted) return;
+
+      var filledFields = 0;
+      setState(() {
+        if (vision.hasBarcode && _barcodeController.text.trim().isEmpty) {
+          _barcodeController.text = vision.barcode!.trim();
+          filledFields++;
+        }
+        if (vision.productName != null &&
+            vision.productName!.trim().isNotEmpty &&
+            _nameController.text.trim().isEmpty) {
+          _nameController.text = vision.productName!.trim();
+          filledFields++;
+        }
+        if (vision.brand != null &&
+            vision.brand!.trim().isNotEmpty &&
+            _brandController.text.trim().isEmpty) {
+          _brandController.text = vision.brand!.trim();
+          filledFields++;
+        }
+        if (vision.quantity?.value != null &&
+            _quantityController.text.trim().isEmpty) {
+          _quantityController.text = _fmtNum(vision.quantity!.value!);
+          filledFields++;
+        }
+        if (vision.quantity?.unit == 'ml' ||
+            vision.nutritionPer100?.basis == NutritionBasis.per100ml) {
+          _quantityUnit = 'ml';
+        } else if (vision.quantity?.unit == 'g' ||
+            vision.nutritionPer100?.basis == NutritionBasis.per100g) {
+          _quantityUnit = 'g';
+        }
+        if (vision.hasIngredients) {
+          _ingredientsController.text = vision.ingredientsText!;
+          filledFields++;
+        }
+
+        final nut = vision.nutritionPer100;
+        if (nut != null) {
+          void fill(TextEditingController c, double? v) {
+            if (v != null) {
+              c.text = _fmtNum(v);
+              filledFields++;
+            }
+          }
+
+          fill(_energyController, nut.energyKcal);
+          fill(_fatController, nut.fatG);
+          fill(_satFatController, nut.saturatedFatG);
+          fill(_carbsController, nut.carbohydratesG);
+          fill(_sugarsController, nut.sugarsG);
+          fill(_fiberController, nut.fiberG);
+          fill(_proteinController, nut.proteinG);
+          fill(_saltController, nut.saltG);
+        }
+      });
+
+      final warnNote = vision.confidenceNotesTr.isNotEmpty
+          ? ' Uyarı: ${vision.confidenceNotesTr.first}'
+          : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            filledFields > 0
+                ? 'Fotoğraftan $filledFields alan otomatik dolduruldu. Lütfen ambalajla kontrol edin.$warnNote'
+                : 'Fotoğraftan okunabilir alan çıkarılamadı; kırpıp yeniden deneyebilir veya elle girebilirsiniz.',
+          ),
+        ),
+      );
+    } on ApiException {
+      if (!mounted) return;
+      if (ocrService.isSupported) {
+        final fallback = await ocrService.recognizeBytes(
+          bytes,
+          source: source,
+        );
+        if (!mounted) return;
+        if (fallback.hasReadableText) {
+          setState(() {
+            _ingredientsController.text = fallback.cleaned.suggestedText;
+            if (_nameController.text.trim().isEmpty &&
+                fallback.cleaned.suggestedProductName != null &&
+                fallback.cleaned.suggestedProductName!.trim().isNotEmpty) {
+              _nameController.text =
+                  fallback.cleaned.suggestedProductName!.trim();
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'İçindekiler metni fotoğraftan dolduruldu. Lütfen ambalajla kontrol edin.',
+              ),
+            ),
+          );
+          return;
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Etiket şu an otomatik okunamadı; fotoğrafı kırpıp yeniden '
+            'deneyebilir veya alanları elle doldurabilirsiniz.',
+          ),
+        ),
+      );
     }
   }
 
@@ -386,13 +557,121 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
             ),
             const SizedBox(height: 14),
 
+            Card(
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.photo_camera_outlined,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Etiketten Otomatik Doldur',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Paketin fotoğrafını çekin; görünüyorsa barkod, ürün '
+                      'adı, içindekiler ve 100 g/ml besin tablosu kutuları '
+                      'otomatik dolsun.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (_isScanningOcr)
+                      Row(
+                        children: [
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Etiket okunuyor...',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      )
+                    else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: _isSaving
+                                  ? null
+                                  : () => _autoFillFromPhoto(OcrSource.camera),
+                              icon: const Icon(
+                                Icons.photo_camera_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('Fotoğraf Çek'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isSaving
+                                  ? null
+                                  : () => _autoFillFromPhoto(OcrSource.gallery),
+                              icon: const Icon(
+                                Icons.photo_library_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('Galeriden Seç'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_originalPhotoBytes != null) ...[
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: _isSaving ? null : _cropAndRereadPhoto,
+                            icon: const Icon(Icons.crop, size: 16),
+                            label: const Text('Kırp ve Yeniden Oku'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
             TextFormField(
               controller: _barcodeController,
               enabled: !_isSaving,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Barkod (8–14 hane rakam) *',
                 hintText: 'Örn. 8690000123456',
+                suffixIcon: IconButton(
+                  tooltip: 'Kamera ile barkod tara',
+                  onPressed: (_isSaving || _isScanningOcr)
+                      ? null
+                      : _scanBarcodeWithCamera,
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
               ),
               validator: (val) {
                 final cleaned = (val ?? '').replaceAll(RegExp(r'[\s\-]'), '');
@@ -499,40 +778,13 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Cihaz içi OCR hızlı etiket okuma kısayolu
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'İçindekiler Metni *',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: (_isSaving || _isScanningOcr)
-                      ? null
-                      : () => _scanIngredientsWithOcr(OcrSource.camera),
-                  icon: _isScanningOcr
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.photo_camera_outlined, size: 18),
-                  label: const Text('Kamerayla Oku'),
-                ),
-                TextButton.icon(
-                  onPressed: (_isSaving || _isScanningOcr)
-                      ? null
-                      : () => _scanIngredientsWithOcr(OcrSource.gallery),
-                  icon: const Icon(Icons.photo_library_outlined, size: 18),
-                  label: const Text('Galeri'),
-                ),
-              ],
+            Text(
+              'İçindekiler Metni *',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             TextFormField(
               controller: _ingredientsController,
               enabled: !_isSaving && !_isScanningOcr,
@@ -545,7 +797,7 @@ class _ContributeProductScreenState extends State<ContributeProductScreen> {
               ),
               validator: (val) =>
                   (val == null || val.trim().length < 2)
-                  ? 'İçindekiler metnini girin veya OCR ile okutun.'
+                  ? 'İçindekiler metnini girin veya yukarıdan etiketi fotoğraflayın.'
                   : null,
             ),
             const SizedBox(height: 18),

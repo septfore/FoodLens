@@ -12,8 +12,10 @@ import '../../core/widgets/source_chip.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../models/alternative.dart';
 import '../../models/analysis_result.dart';
+import '../../models/compare_result.dart';
 import '../../models/enums.dart';
 import '../../repositories/product_repository.dart';
+import '../compare/compare_products_screen.dart';
 import '../product/contribute_product_screen.dart';
 import '../profile/profile_view_model.dart';
 
@@ -61,11 +63,7 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   AlternativesComparison? _comparison;
-  List<ProductGroupOption> _groups = ProductGroupOption.standard;
 
-  late String _mode; // 'brand_group' | 'category'
-  String? _selectedGroupKey;
-  String? _selectedCategoryTag;
   AlternativeSortBy _sortBy = AlternativeSortBy.nutriscore;
   bool _showPerPack = false;
   bool _openingProduct = false;
@@ -73,79 +71,38 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedGroupKey = widget.args.productGroupKey;
-    _selectedCategoryTag = widget.args.categoryTag;
-    _mode = (_selectedGroupKey != null && _selectedGroupKey!.isNotEmpty)
-        ? 'brand_group'
-        : 'category';
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadProductGroups();
-      final hasBarcode =
-          widget.args.barcode != null && widget.args.barcode!.trim().isNotEmpty;
-      final hasGroup =
-          _selectedGroupKey != null && _selectedGroupKey!.isNotEmpty;
-      final hasCat =
-          _selectedCategoryTag != null && _selectedCategoryTag!.isNotEmpty;
-      if (hasBarcode || hasGroup || hasCat) {
-        _loadAlternatives();
-      }
-    });
-  }
-
-  Future<void> _loadProductGroups() async {
-    try {
-      final fetched = await context.read<ProductRepository>().fetchProductGroups();
-      if (!mounted || fetched.isEmpty) return;
-      setState(() => _groups = fetched);
-    } catch (_) {
-      // Yerel standart gruplar zaten yüklü; sessizce devam et.
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAlternatives());
   }
 
   Future<void> _loadAlternatives({
-    String? overrideMode,
-    String? overrideGroupKey,
-    String? overrideCategoryTag,
     AlternativeSortBy? overrideSortBy,
   }) async {
-    final nextMode = overrideMode ?? _mode;
     final nextSort = overrideSortBy ?? _sortBy;
-    final nextGroup = overrideGroupKey ?? _selectedGroupKey;
-    final nextCategory = overrideCategoryTag ?? _selectedCategoryTag;
-
     final hasBarcode =
         widget.args.barcode != null && widget.args.barcode!.trim().isNotEmpty;
+    final hasAutoInput =
+        (widget.args.productGroupKey != null &&
+            widget.args.productGroupKey!.trim().isNotEmpty) ||
+        (widget.args.categoryTag != null &&
+            widget.args.categoryTag!.trim().isNotEmpty) ||
+        (widget.args.productName != null &&
+            widget.args.productName!.trim().isNotEmpty) ||
+        (widget.args.targetIngredientsText != null &&
+            widget.args.targetIngredientsText!.trim().isNotEmpty);
 
-    if (nextMode == 'brand_group') {
-      if (!hasBarcode && (nextGroup == null || nextGroup.isEmpty)) {
-        setState(() {
-          _mode = nextMode;
-          _sortBy = nextSort;
-          _comparison = null;
-          _errorMessage = null;
-        });
-        return;
-      }
-    } else {
-      if (!hasBarcode && (nextCategory == null || nextCategory.isEmpty)) {
-        setState(() {
-          _mode = nextMode;
-          _sortBy = nextSort;
-          _comparison = null;
-          _errorMessage = null;
-        });
-        return;
-      }
+    if (!hasBarcode && !hasAutoInput) {
+      setState(() {
+        _sortBy = nextSort;
+        _comparison = null;
+        _errorMessage = null;
+      });
+      return;
     }
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
-      _mode = nextMode;
       _sortBy = nextSort;
-      if (overrideGroupKey != null) _selectedGroupKey = overrideGroupKey;
-      if (overrideCategoryTag != null) _selectedCategoryTag = overrideCategoryTag;
     });
 
     try {
@@ -154,31 +111,20 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
 
       final AlternativesComparison result;
       if (hasBarcode) {
-        // Barkodlu üründe kullanıcı modu açıkça seçtiyse onu gönder, ilk yüklemede
-        // backend'in 2 kademeli grup -> kategori önceliğini kullan.
-        final useGroupParam = nextMode == 'brand_group' ? nextGroup : null;
-        final useCatParam =
-            nextMode == 'category'
-                ? (overrideCategoryTag ??
-                      (overrideMode == 'category'
-                          ? (_selectedCategoryTag ??
-                                ProductGroupOption.findByKey(_selectedGroupKey)
-                                    ?.parentCategoryTag ??
-                                'en:dairy')
-                          : _selectedCategoryTag))
-                : null;
+        // Backend otomatik olarak ürünün kendi marka grubunu veya OFF dar→geniş
+        // kategorisini tespit edip benzer ürünleri getirir.
         result = await repo.fetchAlternativesForBarcode(
           barcode: widget.args.barcode!,
           restrictions: restrictions,
-          categoryTag: useCatParam,
-          productGroupKey: useGroupParam,
+          productGroupKey: widget.args.productGroupKey,
           sortBy: nextSort,
           limit: 8,
         );
       } else {
         result = await repo.fetchAlternativesByCategory(
-          productGroupKey: nextMode == 'brand_group' ? nextGroup : null,
-          categoryTag: nextMode == 'category' ? nextCategory : null,
+          productGroupKey: widget.args.productGroupKey,
+          categoryTag: widget.args.categoryTag,
+          targetName: widget.args.productName,
           restrictions: restrictions,
           comparisonBasis: widget.args.targetNutrition?.basis,
           targetNutrition: widget.args.targetNutrition,
@@ -191,13 +137,6 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
       if (!mounted) return;
       setState(() {
         _comparison = result;
-        _mode = result.comparisonMode;
-        if (result.productGroup != null) {
-          _selectedGroupKey = result.productGroup!.key;
-        }
-        if (result.categoryTag != null) {
-          _selectedCategoryTag = result.categoryTag;
-        }
         if (!result.hasPackNutrition) {
           _showPerPack = false;
         }
@@ -209,7 +148,7 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
       if (!mounted) return;
       setState(() {
         _errorMessage =
-            'Karşılaştırma verileri yüklenirken beklenmeyen bir hata oluştu.';
+            'Benzer ürünler yüklenirken beklenmeyen bir hata oluştu.';
       });
     } finally {
       if (mounted) {
@@ -243,12 +182,17 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
   }
 
   Future<void> _openContributeForSelection() async {
-    final activeGroup = ProductGroupOption.findByKey(_selectedGroupKey);
+    final activeGroupKey =
+        _comparison?.productGroup?.key ?? widget.args.productGroupKey;
+    final activeGroup = ProductGroupOption.findByKey(activeGroupKey);
     final saved = await Navigator.of(context).pushNamed(
       AppRoutes.contributeProduct,
       arguments: ContributeProductArgs(
-        categoryTag: _selectedCategoryTag ?? activeGroup?.parentCategoryTag,
-        productGroupKey: _mode == 'brand_group' ? _selectedGroupKey : null,
+        categoryTag:
+            _comparison?.categoryTag ??
+            widget.args.categoryTag ??
+            activeGroup?.parentCategoryTag,
+        productGroupKey: activeGroupKey,
         quantityUnit: activeGroup?.expectedUnit,
         quantityValue: activeGroup?.targetPackValue,
       ),
@@ -256,6 +200,26 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
     if (saved == true && mounted) {
       await _loadAlternatives();
     }
+  }
+
+  void _openDirectCompare() {
+    final hasSource =
+        (widget.args.barcode != null && widget.args.barcode!.trim().isNotEmpty) ||
+        (widget.args.targetIngredientsText != null &&
+            widget.args.targetIngredientsText!.trim().isNotEmpty);
+    Navigator.of(context).pushNamed(
+      AppRoutes.compare,
+      arguments: CompareProductsArgs(
+        initialProductA: hasSource
+            ? CompareItemInput(
+                barcode: widget.args.barcode,
+                name: widget.args.productName,
+                ingredientsText: widget.args.targetIngredientsText,
+                nutrition: widget.args.targetNutrition,
+              )
+            : null,
+      ),
+    );
   }
 
   void _openSideBySideSheet(
@@ -300,7 +264,7 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          // 1. Hedef ürün, mod seçici ve grup/kategori çipleri
+          // 1. Taranan ürün, otomatik tespit edilen tür ve sıralama önceliği
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -308,116 +272,41 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.args.productName ?? 'Marka Bazlı Karşılaştırma',
+                    widget.args.productName ?? 'Benzer Ürün Karşılaştırması',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Profilinizdeki $restrictionCount kısıtlama ile deterministik '
-                    'kural motorundan geçirilir; çelişen veya farklı ölçü '
-                    'birimindeki adaylar elenir.',
+                    'Taranan ürünün türü otomatik tespit edilir; profilinizdeki '
+                    '$restrictionCount kısıtlamayla çelişen veya farklı ölçü '
+                    'birimindeki ürünler elenir.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'brand_group',
-                          icon: Icon(Icons.storefront_outlined, size: 18),
-                          label: Text('Marka Grubu'),
-                        ),
-                        ButtonSegment(
-                          value: 'category',
-                          icon: Icon(Icons.category_outlined, size: 18),
-                          label: Text('Genel Kategori'),
-                        ),
-                      ],
-                      selected: {_mode},
-                      onSelectionChanged: _isLoading
-                          ? null
-                          : (next) {
-                              final chosen = next.first;
-                              if (chosen == 'brand_group') {
-                                final defaultGroup =
-                                    _selectedGroupKey ?? _groups.first.key;
-                                _loadAlternatives(
-                                  overrideMode: 'brand_group',
-                                  overrideGroupKey: defaultGroup,
-                                );
-                              } else {
-                                final defaultCat =
-                                    _selectedCategoryTag ??
-                                    ProductGroupOption.findByKey(
-                                      _selectedGroupKey,
-                                    )?.parentCategoryTag ??
-                                    ProductCategoryOption.standard.first.tag;
-                                _loadAlternatives(
-                                  overrideMode: 'category',
-                                  overrideCategoryTag: defaultCat,
-                                );
-                              }
-                            },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (_mode == 'brand_group') ...[
-                    Text(
-                      'Aynı Ürün Grubu (Markalar Arası)',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                  if (_comparison != null) ...[
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        for (final grp in _groups)
-                          ChoiceChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(grp.nameTr),
-                            selected: _selectedGroupKey == grp.key,
-                            onSelected: _isLoading
-                                ? null
-                                : (_) => _loadAlternatives(
-                                    overrideMode: 'brand_group',
-                                    overrideGroupKey: grp.key,
-                                  ),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: Icon(
+                            _comparison!.isBrandGroupMode
+                                ? Icons.storefront_outlined
+                                : Icons.auto_awesome_outlined,
+                            size: 16,
                           ),
-                      ],
-                    ),
-                  ] else ...[
-                    Text(
-                      'Karşılaştırma Kategorisi',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final cat in ProductCategoryOption.standard)
-                          ChoiceChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(cat.labelTr),
-                            selected: _selectedCategoryTag == cat.tag,
-                            onSelected: _isLoading
-                                ? null
-                                : (_) => _loadAlternatives(
-                                    overrideMode: 'category',
-                                    overrideCategoryTag: cat.tag,
-                                  ),
+                          label: Text(
+                            _comparison!.isBrandGroupMode &&
+                                    _comparison!.productGroup != null
+                                ? 'Aynı ürün grubu: ${_comparison!.productGroup!.nameTr}'
+                                : 'Tespit edilen tür: ${_comparison!.categoryLabelTr ?? ProductCategoryOption.labelFor(_comparison!.categoryTag)}',
                           ),
+                        ),
                       ],
                     ),
                   ],
@@ -461,7 +350,7 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: LoadingView(
-                message: 'Markalar kural motoru ve besin farklarıyla karşılaştırılıyor...',
+                message: 'Bu ürüne benzer markalar kural motoru ve besin farklarıyla aranıyor...',
               ),
             )
           else if (_errorMessage != null)
@@ -471,13 +360,13 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
             )
           else if (_comparison == null)
             EmptyView(
-              icon: Icons.storefront_outlined,
-              title: _mode == 'brand_group'
-                  ? 'Bir ürün grubu seçin'
-                  : 'Bir kategori seçin',
+              icon: Icons.compare_arrows,
+              title: 'Benzer ürün aramak için ürün gerekli',
               message:
-                  'Aynı ürünün farklı markalarını kıyaslamak için yukarıdan '
-                  'bir ürün grubu (ör. 200 ml Sade Süt) veya kategori seçin.',
+                  'Önce bir ürün barkodu tarayın ya da iki ürünü doğrudan yan '
+                  'yana kıyaslayın.',
+              actionLabel: '2 Ürünü Yan Yana Kıyasla',
+              onAction: _openDirectCompare,
             )
           else
             ..._buildComparisonBody(context, theme, _comparison!),
@@ -595,10 +484,12 @@ class _AlternativesScreenState extends State<AlternativesScreen> {
       if (comp.alternatives.isEmpty)
         EmptyView(
           icon: Icons.search_off_outlined,
-          title: 'Uygun marka / alternatif bulunamadı',
-          message: comp.messageTr,
-          actionLabel: 'Bu Gruba Yeni Marka Ekle',
-          onAction: _openContributeForSelection,
+          title: 'Bu ürün türünde benzer ürün bulunamadı',
+          message:
+              '${comp.messageTr} İstersen elindeki başka bir ürünü doğrudan yan '
+              'yana kıyaslayabilirsin.',
+          actionLabel: 'Başka Ürünle Yan Yana Kıyasla',
+          onAction: _openDirectCompare,
         )
       else ...[
         for (final item in comp.alternatives) ...[
